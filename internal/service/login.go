@@ -3,9 +3,6 @@ package service
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
@@ -61,20 +58,13 @@ func (s Login) Authenticate(ctx context.Context, email, password string) (LoginS
 		return LoginSession{}, fmt.Errorf("verify stored password: %w", err)
 	}
 
-	tokenBytes := make([]byte, 32)
-	if _, err := rand.Read(tokenBytes); err != nil {
-		return LoginSession{}, fmt.Errorf("generate session token: %w", err)
+	session, tokenHash, expiresAt, err := newLoginSession(time.Now(), rand.Reader)
+	if err != nil {
+		return LoginSession{}, err
 	}
-	token := base64.RawURLEncoding.EncodeToString(tokenBytes)
-	tokenHash := sha256.Sum256([]byte(token))
-	expiresAt := time.Now().Add(sessionLifetime)
-	if err := s.Store.CreateSchoolSession(ctx, school.ID, hex.EncodeToString(tokenHash[:]), expiresAt); err != nil {
+	if err := s.Store.CreateSchoolSession(ctx, school.ID, tokenHash, expiresAt); err != nil {
 		return LoginSession{}, fmt.Errorf("create school session: %w", err)
 	}
 
-	return LoginSession{
-		AccessToken: token,
-		TokenType:   "Bearer",
-		ExpiresIn:   int64(sessionLifetime.Seconds()),
-	}, nil
+	return session, nil
 }
