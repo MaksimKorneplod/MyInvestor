@@ -429,7 +429,8 @@ paths:
       description: |
         On success, returns an opaque bearer token valid for 24 hours.
         Invalid email and password combinations return the same response
-        so the API does not reveal whether an email is registered.
+        so the API does not reveal whether an email is registered. Account
+        expiration is checked only after the password has been verified.
       requestBody:
         required: true
         content:
@@ -489,6 +490,14 @@ paths:
                 $ref: '#/components/schemas/Error'
               example:
                 error: Invalid email or password.
+        '403':
+          description: Returned only after successful password verification when the student's access has expired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Account access has expired.
         '500':
           $ref: '#/components/responses/InternalServerError'
   /api/v1/logout:
