@@ -72,6 +72,8 @@ func main() {
 	quotesHandler := handler.New(quotesService)
 	quotesHandler.Register(mux)
 	mux.HandleFunc("POST /api/v1/schools/login", handler.SchoolLogin(service.Login{Store: repository.SchoolStore{Pool: dbPool}}))
+	studentLogin := service.StudentLogin{Store: repository.StudentStore{Pool: dbPool}}
+	mux.HandleFunc("POST /api/v1/student/login", handler.StudentLogin(studentLogin))
 	feedURL := os.Getenv("RSS_FEED_URL")
 	if feedURL == "" {
 		feedURL = rss.DefaultFeedURL
