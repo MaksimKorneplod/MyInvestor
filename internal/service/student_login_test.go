@@ -23,9 +23,9 @@ type studentLoginStoreStub struct {
 	sessionCalls   int
 }
 
-func (s *studentLoginStoreStub) FindStudent(_ context.Context, email string) (string, string, time.Time, error) {
+func (s *studentLoginStoreStub) FindStudent(_ context.Context, email string) (string, string, time.Time, time.Time, error) {
 	s.email = email
-	return s.studentID, s.passwordHash, s.expirationDate, s.findErr
+	return s.studentID, s.passwordHash, time.Now().UTC().AddDate(0, 0, -1), s.expirationDate, s.findErr
 }
 
 func (s *studentLoginStoreStub) CreateStudentSession(_ context.Context, studentID, tokenHash string, expiresAt time.Time) error {

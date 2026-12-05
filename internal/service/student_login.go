@@ -13,7 +13,8 @@ import (
 var ErrAccessExpired = errors.New("access expired")
 
 type StudentLoginStore interface {
-	FindStudent(ctx context.Context, email string) (studentID, passwordHash string, expirationDate time.Time, err error)
+	// FindStudent returns entry_date before expiration_date.
+	FindStudent(ctx context.Context, email string) (studentID, passwordHash string, entryDate, expirationDate time.Time, err error)
 	CreateStudentSession(ctx context.Context, studentID, tokenHash string, expiresAt time.Time) error
 }
 
@@ -29,7 +30,7 @@ func (s StudentLogin) Authenticate(ctx context.Context, email, password string) 
 		return LoginSession{}, errors.New("student login store is nil")
 	}
 	email = strings.ToLower(strings.TrimSpace(email))
-	studentID, hash, expirationDate, err := s.Store.FindStudent(ctx, email)
+	studentID, hash, _, expirationDate, err := s.Store.FindStudent(ctx, email)
 	if err != nil {
 		if errors.Is(err, ErrAccountNotFound) {
 			verifyPassword := s.passwordVerifier()

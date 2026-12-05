@@ -12,15 +12,16 @@ import (
 
 type StudentStore struct{ Pool *pgxpool.Pool }
 
-func (s StudentStore) FindStudent(ctx context.Context, email string) (studentID, passwordHash string, expirationDate time.Time, err error) {
-	err = s.Pool.QueryRow(ctx, `SELECT student_id::text,password_hash,expiration_date FROM student WHERE lower(email)=lower($1)`, email).Scan(&studentID, &passwordHash, &expirationDate)
+// FindStudent returns entry_date before expiration_date.
+func (s StudentStore) FindStudent(ctx context.Context, email string) (studentID, passwordHash string, entryDate, expirationDate time.Time, err error) {
+	err = s.Pool.QueryRow(ctx, `SELECT student_id::text,password_hash,entry_date,expiration_date FROM student WHERE lower(email)=lower($1)`, email).Scan(&studentID, &passwordHash, &entryDate, &expirationDate)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", "", time.Time{}, service.ErrAccountNotFound
+		return "", "", time.Time{}, time.Time{}, service.ErrAccountNotFound
 	}
 	if err != nil {
-		return "", "", time.Time{}, err
+		return "", "", time.Time{}, time.Time{}, err
 	}
-	return studentID, passwordHash, expirationDate, nil
+	return studentID, passwordHash, entryDate, expirationDate, nil
 }
 
 func (s StudentStore) CreateStudentSession(ctx context.Context, studentID, tokenHash string, expiresAt time.Time) error {
