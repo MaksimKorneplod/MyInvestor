@@ -10,7 +10,10 @@ import (
 	"time"
 )
 
-var ErrAccessExpired = errors.New("access expired")
+var (
+	ErrAccessNotStarted = errors.New("access has not started")
+	ErrAccessExpired    = errors.New("access expired")
+)
 
 type StudentLoginStore interface {
 	// FindStudent returns entry_date before expiration_date.
@@ -30,7 +33,7 @@ func (s StudentLogin) Authenticate(ctx context.Context, email, password string) 
 		return LoginSession{}, errors.New("student login store is nil")
 	}
 	email = strings.ToLower(strings.TrimSpace(email))
-	studentID, hash, _, expirationDate, err := s.Store.FindStudent(ctx, email)
+	studentID, hash, entryDate, expirationDate, err := s.Store.FindStudent(ctx, email)
 	if err != nil {
 		if errors.Is(err, ErrAccountNotFound) {
 			verifyPassword := s.passwordVerifier()
@@ -49,16 +52,26 @@ func (s StudentLogin) Authenticate(ctx context.Context, email, password string) 
 	}
 
 	now := s.clock()
-	if isAfterUTCDate(now, expirationDate) {
+	today := calendarDateUTC(now.UTC())
+	entryDate = calendarDateUTC(entryDate)
+	expirationDate = calendarDateUTC(expirationDate)
+	if today.Before(entryDate) {
+		return LoginSession{}, ErrAccessNotStarted
+	}
+	if today.After(expirationDate) {
 		return LoginSession{}, ErrAccessExpired
 	}
+	accessEnd := expirationDate.AddDate(0, 0, 1)
 
 	random := s.random
 	if random == nil {
 		random = rand.Reader
 	}
-	session, tokenHash, expiresAt, err := newLoginSession(now, random)
+	session, tokenHash, expiresAt, err := newLoginSession(now, random, WithMaxExpiry(accessEnd))
 	if err != nil {
+		if errors.Is(err, ErrSessionWindowTooShort) {
+			return LoginSession{}, ErrAccessExpired
+		}
 		return LoginSession{}, err
 	}
 	if err := s.Store.CreateStudentSession(ctx, studentID, tokenHash, expiresAt); err != nil {
@@ -81,14 +94,7 @@ func (s StudentLogin) passwordVerifier() func(password, hash string) error {
 	return VerifyPassword
 }
 
-func isAfterUTCDate(now, expirationDate time.Time) bool {
-	nowYear, nowMonth, nowDay := now.UTC().Date()
-	expirationYear, expirationMonth, expirationDay := expirationDate.UTC().Date()
-	if expirationYear != nowYear {
-		return nowYear > expirationYear
-	}
-	if expirationMonth != nowMonth {
-		return nowMonth > expirationMonth
-	}
-	return nowDay > expirationDay
+func calendarDateUTC(value time.Time) time.Time {
+	year, month, day := value.Date()
+	return time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
 }

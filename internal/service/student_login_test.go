@@ -14,6 +14,7 @@ type studentLoginStoreStub struct {
 	email          string
 	studentID      string
 	passwordHash   string
+	entryDate      time.Time
 	expirationDate time.Time
 	findErr        error
 	sessionErr     error
@@ -25,7 +26,7 @@ type studentLoginStoreStub struct {
 
 func (s *studentLoginStoreStub) FindStudent(_ context.Context, email string) (string, string, time.Time, time.Time, error) {
 	s.email = email
-	return s.studentID, s.passwordHash, time.Now().UTC().AddDate(0, 0, -1), s.expirationDate, s.findErr
+	return s.studentID, s.passwordHash, s.entryDate, s.expirationDate, s.findErr
 }
 
 func (s *studentLoginStoreStub) CreateStudentSession(_ context.Context, studentID, tokenHash string, expiresAt time.Time) error {
@@ -37,6 +38,9 @@ func (s *studentLoginStoreStub) CreateStudentSession(_ context.Context, studentI
 }
 
 func newStudentLoginForTest(store *studentLoginStoreStub, now time.Time) StudentLogin {
+	if store.entryDate.IsZero() {
+		store.entryDate = calendarDateUTC(now.UTC()).AddDate(0, 0, -1)
+	}
 	return StudentLogin{
 		Store:  store,
 		now:    func() time.Time { return now },
@@ -86,6 +90,7 @@ func TestStudentLoginAuthenticateExpirationDateInclusive(t *testing.T) {
 	store := &studentLoginStoreStub{
 		studentID:      "student-id",
 		passwordHash:   "stored-hash",
+		entryDate:      time.Date(2026, time.March, 30, 0, 0, 0, 0, time.UTC),
 		expirationDate: time.Date(2026, time.April, 1, 0, 0, 0, 0, time.UTC),
 	}
 
@@ -93,8 +98,159 @@ func TestStudentLoginAuthenticateExpirationDateInclusive(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Authenticate() error = %v, want access on expiration date in UTC", err)
 	}
-	if got.AccessToken == "" || store.sessionCalls != 1 {
+	if got.AccessToken == "" || got.ExpiresIn != 9000 || store.sessionCalls != 1 {
 		t.Fatal("access on the expiration date did not create a session")
+	}
+	if want := time.Date(2026, time.April, 2, 0, 0, 0, 0, time.UTC); !store.expiresAt.Equal(want) {
+		t.Fatalf("session expiry = %s, want %s", store.expiresAt, want)
+	}
+}
+
+func TestStudentLoginAuthenticateEntryDateIsInclusive(t *testing.T) {
+	now := time.Date(2026, time.April, 2, 12, 0, 0, 0, time.UTC)
+	store := &studentLoginStoreStub{
+		studentID:      "student-id",
+		passwordHash:   "stored-hash",
+		entryDate:      time.Date(2026, time.April, 2, 23, 0, 0, 0, time.FixedZone("UTC+14", 14*60*60)),
+		expirationDate: time.Date(2026, time.April, 5, 0, 0, 0, 0, time.UTC),
+	}
+
+	got, err := newStudentLoginForTest(store, now).Authenticate(context.Background(), "student@example.com", "correct password")
+	if err != nil {
+		t.Fatalf("Authenticate() error = %v, want access on entry date", err)
+	}
+	if got.AccessToken == "" || store.sessionCalls != 1 {
+		t.Fatal("access on the entry date did not create a session")
+	}
+}
+
+func TestStudentLoginAuthenticateBeforeEntryDate(t *testing.T) {
+	now := time.Date(2026, time.April, 2, 23, 59, 0, 0, time.UTC)
+	store := &studentLoginStoreStub{
+		studentID:      "student-id",
+		passwordHash:   "stored-hash",
+		entryDate:      time.Date(2026, time.April, 3, 0, 0, 0, 0, time.FixedZone("UTC+14", 14*60*60)),
+		expirationDate: time.Date(2026, time.April, 10, 0, 0, 0, 0, time.UTC),
+	}
+
+	got, err := newStudentLoginForTest(store, now).Authenticate(context.Background(), "student@example.com", "correct password")
+	if !errors.Is(err, ErrAccessNotStarted) {
+		t.Fatalf("Authenticate() error = %v, want %v", err, ErrAccessNotStarted)
+	}
+	if got.AccessToken != "" || store.sessionCalls != 0 {
+		t.Fatal("account before entry date received a token or session")
+	}
+}
+
+func TestStudentLoginAuthenticateBeforeEntryDateWrongPasswordIsInvalidCredentials(t *testing.T) {
+	now := time.Date(2026, time.April, 2, 23, 59, 0, 0, time.UTC)
+	store := &studentLoginStoreStub{
+		studentID:      "student-id",
+		passwordHash:   "stored-hash",
+		entryDate:      time.Date(2026, time.April, 3, 0, 0, 0, 0, time.UTC),
+		expirationDate: time.Date(2026, time.April, 10, 0, 0, 0, 0, time.UTC),
+	}
+
+	_, err := newStudentLoginForTest(store, now).Authenticate(context.Background(), "student@example.com", "wrong password")
+	if !errors.Is(err, ErrInvalidCredentials) || errors.Is(err, ErrAccessNotStarted) {
+		t.Fatalf("Authenticate() error = %v, want only %v", err, ErrInvalidCredentials)
+	}
+	if store.sessionCalls != 0 {
+		t.Fatal("session was created for invalid credentials")
+	}
+}
+
+func TestStudentLoginAuthenticateLimitsSessionOnExpirationDate(t *testing.T) {
+	for _, tt := range []struct {
+		name        string
+		now         time.Time
+		wantSeconds int64
+	}{
+		{
+			name:        "noon",
+			now:         time.Date(2026, time.April, 2, 12, 0, 0, 0, time.UTC),
+			wantSeconds: 43200,
+		},
+		{
+			name:        "thirty seconds before midnight",
+			now:         time.Date(2026, time.April, 2, 23, 59, 30, 0, time.UTC),
+			wantSeconds: 30,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			store := &studentLoginStoreStub{
+				studentID:      "student-id",
+				passwordHash:   "stored-hash",
+				entryDate:      time.Date(2026, time.April, 1, 0, 0, 0, 0, time.UTC),
+				expirationDate: time.Date(2026, time.April, 2, 0, 0, 0, 0, time.UTC),
+			}
+			got, err := newStudentLoginForTest(store, tt.now).Authenticate(context.Background(), "student@example.com", "correct password")
+			if err != nil {
+				t.Fatalf("Authenticate() error = %v", err)
+			}
+			if got.AccessToken == "" || got.ExpiresIn != tt.wantSeconds || store.sessionCalls != 1 {
+				t.Fatalf("session = %+v, session calls = %d; want ExpiresIn %d and one session",
+					got, store.sessionCalls, tt.wantSeconds)
+			}
+			wantExpiry := time.Date(2026, time.April, 3, 0, 0, 0, 0, time.UTC)
+			if !store.expiresAt.Equal(wantExpiry) {
+				t.Fatalf("session expiry = %s, want %s", store.expiresAt, wantExpiry)
+			}
+		})
+	}
+}
+
+func TestStudentLoginAuthenticateRejectsLessThanOneSecondBeforeAccessEnd(t *testing.T) {
+	now := time.Date(2026, time.April, 2, 23, 59, 59, 500000000, time.UTC)
+	store := &studentLoginStoreStub{
+		studentID:      "student-id",
+		passwordHash:   "stored-hash",
+		entryDate:      time.Date(2026, time.April, 1, 0, 0, 0, 0, time.UTC),
+		expirationDate: time.Date(2026, time.April, 2, 0, 0, 0, 0, time.UTC),
+	}
+
+	got, err := newStudentLoginForTest(store, now).Authenticate(context.Background(), "student@example.com", "correct password")
+	if !errors.Is(err, ErrAccessExpired) {
+		t.Fatalf("Authenticate() error = %v, want %v", err, ErrAccessExpired)
+	}
+	if got.AccessToken != "" || store.sessionCalls != 0 {
+		t.Fatal("account with less than one second remaining received a token or session")
+	}
+}
+
+func TestStudentLoginAuthenticateUsesDatabaseCalendarDates(t *testing.T) {
+	now := time.Date(2026, time.April, 3, 0, 0, 0, 0, time.UTC)
+	store := &studentLoginStoreStub{
+		studentID:      "student-id",
+		passwordHash:   "stored-hash",
+		entryDate:      time.Date(2026, time.April, 1, 0, 0, 0, 0, time.UTC),
+		expirationDate: time.Date(2026, time.April, 2, 23, 59, 0, 0, time.FixedZone("UTC-12", -12*60*60)),
+	}
+
+	_, err := newStudentLoginForTest(store, now).Authenticate(context.Background(), "student@example.com", "correct password")
+	if !errors.Is(err, ErrAccessExpired) {
+		t.Fatalf("Authenticate() error = %v, want database calendar date to be expired: %v", err, ErrAccessExpired)
+	}
+	if store.sessionCalls != 0 {
+		t.Fatal("session was created after the database expiration calendar date")
+	}
+}
+
+func TestStudentLoginAuthenticateTwoDaysBeforeExpirationAllows24Hours(t *testing.T) {
+	now := time.Date(2026, time.April, 2, 12, 0, 0, 0, time.UTC)
+	store := &studentLoginStoreStub{
+		studentID:      "student-id",
+		passwordHash:   "stored-hash",
+		entryDate:      time.Date(2026, time.April, 1, 0, 0, 0, 0, time.UTC),
+		expirationDate: time.Date(2026, time.April, 4, 0, 0, 0, 0, time.UTC),
+	}
+
+	got, err := newStudentLoginForTest(store, now).Authenticate(context.Background(), "student@example.com", "correct password")
+	if err != nil {
+		t.Fatalf("Authenticate() error = %v", err)
+	}
+	if got.ExpiresIn != 86400 || !store.expiresAt.Equal(now.Add(24*time.Hour)) {
+		t.Fatalf("ExpiresIn = %d, expiry = %s; want 86400 and %s", got.ExpiresIn, store.expiresAt, now.Add(24*time.Hour))
 	}
 }
 
