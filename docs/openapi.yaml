@@ -427,7 +427,9 @@ paths:
       operationId: loginStudent
       summary: Start an authenticated session for student
       description: |
-        On success, returns an opaque bearer token valid for 24 hours.
+        On success, returns an opaque bearer token. The session expires at
+        the earlier of 24 hours after login or the end of the student's
+        access expiration date.
         Invalid email and password combinations return the same response
         so the API does not reveal whether an email is registered. Account
         expiration is checked only after the password has been verified.
@@ -474,7 +476,7 @@ paths:
                     enum: [Bearer]
                   expiresIn:
                     type: integer
-                    description: Token lifetime in seconds.
+                    description: Seconds until the session expires, no more than 86400.
                     example: 86400
               example:
                 accessToken: opaque-token-value
@@ -491,13 +493,20 @@ paths:
               example:
                 error: Invalid email or password.
         '403':
-          description: Returned only after successful password verification when the student's access has expired.
+          description: Returned only after successful password verification if the student's access has not started yet or has expired; this does not reveal account existence by email alone.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-              example:
-                error: Account access has expired.
+              examples:
+                accessNotStarted:
+                  summary: Student access has not started
+                  value:
+                    error: Account access has not started yet.
+                accessExpired:
+                  summary: Student access has expired
+                  value:
+                    error: Account access has expired.
         '500':
           $ref: '#/components/responses/InternalServerError'
   /api/v1/logout:
