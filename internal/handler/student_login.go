@@ -47,6 +47,8 @@ func StudentLogin(s studentLoginService) http.HandlerFunc {
 		switch {
 		case errors.Is(err, service.ErrInvalidCredentials):
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Invalid email or password."})
+		case errors.Is(err, service.ErrAccessNotStarted):
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "Account access has not started yet."})
 		case errors.Is(err, service.ErrAccessExpired):
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": "Account access has expired."})
 		case err != nil:

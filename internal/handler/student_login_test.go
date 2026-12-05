@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -33,7 +34,7 @@ func TestStudentLoginSuccess(t *testing.T) {
 		session: service.LoginSession{
 			AccessToken: "opaque-token",
 			TokenType:   "Bearer",
-			ExpiresIn:   86400,
+			ExpiresIn:   60,
 		},
 	}
 	recorder := httptest.NewRecorder()
@@ -48,7 +49,7 @@ func TestStudentLoginSuccess(t *testing.T) {
 	if got := recorder.Header().Get("Content-Type"); got != "application/json; charset=utf-8" {
 		t.Fatalf("Content-Type = %q, want application/json; charset=utf-8", got)
 	}
-	want := `{"accessToken":"opaque-token","tokenType":"Bearer","expiresIn":86400}` + "\n"
+	want := `{"accessToken":"opaque-token","tokenType":"Bearer","expiresIn":60}` + "\n"
 	if recorder.Body.String() != want {
 		t.Fatalf("body = %q, want %q", recorder.Body.String(), want)
 	}
@@ -84,6 +85,12 @@ func TestStudentLoginInvalidCredentialsAreIndistinguishable(t *testing.T) {
 			if recorder.Code != http.StatusUnauthorized {
 				t.Fatalf("status = %d, want %d", recorder.Code, http.StatusUnauthorized)
 			}
+			if got := recorder.Header().Get("Content-Type"); got != "application/json; charset=utf-8" {
+				t.Fatalf("Content-Type = %q, want application/json; charset=utf-8", got)
+			}
+			if want := "{\"error\":\"Invalid email or password.\"}\n"; recorder.Body.String() != want {
+				t.Fatalf("body = %q, want %q", recorder.Body.String(), want)
+			}
 			if i == 0 {
 				firstStatus = recorder.Code
 				firstBody = recorder.Body.String()
@@ -95,24 +102,60 @@ func TestStudentLoginInvalidCredentialsAreIndistinguishable(t *testing.T) {
 	}
 }
 
-func TestStudentLoginExpiredAccess(t *testing.T) {
+func TestStudentLoginAccessForbidden(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		err  error
+		body string
+	}{
+		{
+			name: "access not started",
+			err:  service.ErrAccessNotStarted,
+			body: "{\"error\":\"Account access has not started yet.\"}\n",
+		},
+		{
+			name: "access expired",
+			err:  service.ErrAccessExpired,
+			body: "{\"error\":\"Account access has expired.\"}\n",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			request := httptest.NewRequest(http.MethodPost, "/api/v1/student/login",
+				strings.NewReader(`{"email":"student@example.com","password":"student-password"}`))
+			StudentLogin(&studentLoginServiceStub{err: tt.err}).ServeHTTP(recorder, request)
+
+			if recorder.Code != http.StatusForbidden {
+				t.Fatalf("status = %d, want %d", recorder.Code, http.StatusForbidden)
+			}
+			if got := recorder.Header().Get("Content-Type"); got != "application/json; charset=utf-8" {
+				t.Fatalf("Content-Type = %q, want application/json; charset=utf-8", got)
+			}
+			if recorder.Body.String() != tt.body {
+				t.Fatalf("body = %q, want %q", recorder.Body.String(), tt.body)
+			}
+			for _, privateValue := range []string{"student@example.com", "student-password", "student-id"} {
+				if strings.Contains(recorder.Body.String(), privateValue) {
+					t.Fatalf("response contains private account data %q", privateValue)
+				}
+			}
+		})
+	}
+}
+
+func TestStudentLoginInvalidCredentialsTakePrecedence(t *testing.T) {
+	wrappedErr := fmt.Errorf("wrapped authentication failure: %w",
+		errors.Join(service.ErrInvalidCredentials, service.ErrAccessNotStarted))
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/student/login",
 		strings.NewReader(`{"email":"student@example.com","password":"student-password"}`))
-	StudentLogin(&studentLoginServiceStub{err: service.ErrAccessExpired}).ServeHTTP(recorder, request)
+	StudentLogin(&studentLoginServiceStub{err: wrappedErr}).ServeHTTP(recorder, request)
 
-	if recorder.Code != http.StatusForbidden {
-		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusForbidden)
+	if recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusUnauthorized)
 	}
-	if got := recorder.Header().Get("Content-Type"); got != "application/json; charset=utf-8" {
-		t.Fatalf("Content-Type = %q, want application/json; charset=utf-8", got)
-	}
-	want := "{\"error\":\"Account access has expired.\"}\n"
-	if recorder.Body.String() != want {
+	if want := "{\"error\":\"Invalid email or password.\"}\n"; recorder.Body.String() != want {
 		t.Fatalf("body = %q, want %q", recorder.Body.String(), want)
-	}
-	if strings.Contains(recorder.Body.String(), "student@example.com") || strings.Contains(recorder.Body.String(), "student-password") {
-		t.Fatal("expired-access response contains request credentials")
 	}
 }
 
