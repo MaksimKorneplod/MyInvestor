@@ -8,6 +8,7 @@ import { StudioProvider, useStudio } from './studio'
 import AuthPage from './pages/AuthPage'
 import { clearSession, loadSession, saveSession } from './session'
 import { initials } from './format'
+import SchoolDashboard from './SchoolDashboard'
 
 const NAV = [['home', 'home', 'Главная'], ['portfolio', 'case', 'Портфель'], ['rating', 'trophy', 'Рейтинг'], ['news', 'news', 'Новости'], ['learn', 'book', 'Обучение'], ['settings', 'gear', 'Настройки']]
 
@@ -201,6 +202,46 @@ function Modal() {
   )
 }
 
+function SchoolShell({ session, onLeave }) {
+  const [active, setActive] = useState('students')
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  function navigate(page) {
+    setActive(page)
+    setMenuOpen(false)
+  }
+
+  return (
+    <>
+      <Defs />
+      <div className="aurora" aria-hidden="true"><i className="a1" /><i className="a2" /><i className="a3" /></div>
+      <div className={`side-scrim${menuOpen ? ' open' : ''}`} onClick={() => setMenuOpen(false)} />
+      <aside className={`sidebar${menuOpen ? ' open' : ''}`}>
+        <div className="logo"><Logo /><div><b>MyInvestor</b><small>КАБИНЕТ ШКОЛЫ</small></div></div>
+        <nav className="snav" aria-label="Навигация школы">
+          <button className={active === 'students' ? 'on' : ''} onClick={() => navigate('students')}><Icon name="users" /><span>Ученики</span></button>
+          <button className={active === 'rating' ? 'on' : ''} onClick={() => navigate('rating')}><Icon name="trophy" /><span>Рейтинг</span></button>
+        </nav>
+        <div className="spromo">
+          <p>Управляйте доступом и следите за прогрессом учеников.</p>
+          <button onClick={() => navigate('students')}>К списку учеников <Icon name="arrR" /></button>
+        </div>
+      </aside>
+      <div className="main">
+        <header className="topbar school-topbar">
+          <button className="burger" aria-label="Открыть меню" onClick={() => setMenuOpen(value => !value)}><Icon name="menu" /></button>
+          <div className="school-topbar-title">{active === 'rating' ? 'Рейтинг' : 'Кабинет школы'}</div>
+          <span className="school-email">{session.login || session.email}</span>
+          <button className="btn btn-ghost btn-sm" onClick={onLeave}>Выйти</button>
+        </header>
+        <main className="page">
+          {active === 'students' ? <SchoolDashboard token={session.accessToken} /> : <Rating />}
+        </main>
+      </div>
+    </>
+  )
+}
+
 export default function App() {
   const [session, setSession] = useState(loadSession)
 
@@ -215,5 +256,5 @@ export default function App() {
   }
 
   if (!session) return <AuthPage onAuthenticated={enter} />
-  return <StudioProvider><Shell session={session} onLeave={leave} /></StudioProvider>
+  return <StudioProvider>{session.role === 'school' ? <SchoolShell session={session} onLeave={leave} /> : <Shell session={session} onLeave={leave} />}</StudioProvider>
 }

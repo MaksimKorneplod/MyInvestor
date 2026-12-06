@@ -53,6 +53,48 @@ export function logout(token) {
   return api('/api/v1/logout', { method: 'POST', token })
 }
 
+export function schoolStudents({ q = '', limit = 50, offset = 0 } = {}, token) {
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) })
+  if (q) params.set('q', q)
+  return api(`/api/v1/schools/students?${params}`, { token })
+}
+
+export function schoolStudent(studentId, token) {
+  return api(`/api/v1/schools/students/${encodeURIComponent(studentId)}`, { token })
+}
+
+export function updateSchoolStudentAccess(studentId, update, token) {
+  return api(`/api/v1/schools/students/${encodeURIComponent(studentId)}/access`, {
+    method: 'PATCH',
+    body: update,
+    token,
+  })
+}
+
+export async function schoolStudentReport({ q = '', limit = 5000, offset = 0 } = {}, token) {
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) })
+  if (q) params.set('q', q)
+  const headers = { Accept: 'text/csv' }
+  if (token) headers.Authorization = `Bearer ${token}`
+  let response
+  try {
+    response = await fetch(`/api/v1/schools/reports/students.csv?${params}`, { headers })
+  } catch {
+    throw new ApiError(0, 'Нет соединения с сервером')
+  }
+  if (!response.ok) {
+    const text = await response.text()
+    let parsed = null
+    try { parsed = JSON.parse(text) } catch { parsed = { error: text } }
+    throw new ApiError(response.status, messageOf(parsed, response.status))
+  }
+  return {
+    blob: await response.blob(),
+    total: Number(response.headers.get('X-Total-Count')) || 0,
+    nextOffset: response.headers.has('X-Next-Offset') ? Number(response.headers.get('X-Next-Offset')) : null,
+  }
+}
+
 export function instruments({ q = '', limit = 50, offset = 0 } = {}) {
   const params = new URLSearchParams({ limit: String(limit), offset: String(offset) })
   if (q) params.set('q', q)

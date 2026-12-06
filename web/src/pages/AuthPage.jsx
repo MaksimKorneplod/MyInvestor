@@ -13,7 +13,7 @@ function authMessage(err, fallback) {
   if (!(err instanceof ApiError)) return fallback
   if (err.status === 0) return err.message
   if (err.status === 401) return 'Неверный email или пароль'
-  if (err.status === 403) return 'Срок доступа ученика истёк'
+  if (err.status === 403) return 'Доступ ученика пока закрыт: проверьте его срок действия и статус в кабинете школы'
   if (err.status === 409) return 'Такой email или логин уже зарегистрирован'
   if (err.status === 503) return 'Слишком много попыток. Попробуйте чуть позже'
   if (err.status === 404) return 'Этот вход на сервере ещё не включён'
