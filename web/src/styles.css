@@ -36,6 +36,9 @@ body::after{content:'';position:fixed;inset:0;z-index:900;pointer-events:none;op
 body[data-page="portfolio"] .aurora .a2{background:radial-gradient(circle,#1E3A6E,transparent 65%)}
 body[data-page="rating"] .aurora .a2{background:radial-gradient(circle,#6E4A12,transparent 65%)}
 body[data-page="learn"] .aurora .a2{background:radial-gradient(circle,#0E4A42,transparent 65%)}
+body[data-page="home"] .aurora .a1{opacity:.18;animation:none}
+body[data-page="home"] .aurora .a2{opacity:.1;animation:none}
+body[data-page="home"] .aurora .a3{opacity:.06;animation:none}
 
 /* ---------- shell ---------- */
 .sidebar{position:fixed;top:0;left:0;bottom:0;width:var(--side-w);z-index:60;display:flex;flex-direction:column;padding:24px 16px 18px;
@@ -251,6 +254,29 @@ body[data-page="learn"] .aurora .a2{background:radial-gradient(circle,#0E4A42,tr
 .news-page-item .ntxt p{margin:6px 0 8px;color:var(--muted);font-size:13px;line-height:1.45;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
 .news-page-item .nmeta{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:auto;width:100%}
 .news-page-item .nmeta a{color:var(--brand2);font-size:12px;font-weight:700}
+.home-dashboard .pagehead h1{font-weight:700}
+.home-dashboard .balance{border-radius:12px;padding:24px 28px;gap:28px;background:var(--surface);border:1px solid var(--line);box-shadow:none}
+.home-dashboard .balance::before,.home-dashboard .balance .arrowbg{display:none}
+.home-dashboard .bleft .lbl .live{box-shadow:none;animation:none}
+.home-dashboard .bnum{font-weight:700;letter-spacing:-.035em}
+.home-dashboard .bchange{padding:0;border:0;border-radius:0;background:none;font-size:13px}
+.home-dashboard .bchange.neg{background:none}
+.home-dashboard .bright{width:38%;padding-left:26px;flex-direction:row;align-items:center;justify-content:space-between;gap:18px}
+.home-dashboard .brow{gap:10px}
+.home-dashboard .brow svg{width:20px;height:20px;color:var(--dim)}
+.home-dashboard .brow .t{font-size:11.5px}
+.home-dashboard .brow .v{font-size:15px;font-weight:700}
+.home-dashboard .sechead h2{font-size:18px;font-weight:700}
+.home-dashboard .favgrid{gap:10px;margin-bottom:26px}
+.home-dashboard .favcard{padding:15px;background:rgba(33,23,33,.52);border-radius:10px;transition:border-color .18s,background .18s}
+.home-dashboard .favcard:hover{transform:none;background:var(--surface);border-color:var(--line2);box-shadow:none}
+.home-dashboard .favcard.dragover{border-color:var(--warn);box-shadow:0 0 0 1px rgba(245,166,35,.3)}
+.home-dashboard .fprice{font-size:23px;font-weight:700}
+.home-dashboard .fspark{height:48px}
+.home-dashboard .nfeature,.home-dashboard .nitem{border-radius:10px}
+.home-dashboard .nfeature:hover,.home-dashboard .nitem:hover{transform:none;border-color:var(--line2)}
+.home-dashboard .nchip2{background:var(--surface2);color:var(--muted);border-color:var(--line)}
+.home-dashboard .bottomrow>.card{border-radius:12px}
 .news-image{width:100%;height:100%;object-fit:cover;display:block}
 .nimg .news-image{border-radius:var(--r) var(--r) 0 0}
 .news-detail-image{background:var(--surface)}
@@ -565,6 +591,7 @@ tr.you{background:rgba(232,17,45,.1)!important;box-shadow:inset 3px 0 0 var(--br
   .podium{grid-template-columns:1fr}
   .gsearch kbd{display:none}
   .school-layout{grid-template-columns:1fr}
+  .home-dashboard .bright{width:auto}
 }
 @media(max-width:640px){
   .page{padding:18px 14px}
@@ -593,6 +620,12 @@ tr.you{background:rgba(232,17,45,.1)!important;box-shadow:inset 3px 0 0 var(--br
   .school-search .btn{margin-left:auto}
   .school-pagination{align-items:flex-start;flex-direction:column}
   .school-access-controls>*{width:100%}
+  .home-dashboard .balance{gap:16px;padding:20px;align-items:stretch}
+  .home-dashboard .bright{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;border-left:0;border-top:1px solid var(--line);padding:14px 0 0;gap:12px}
+  .home-dashboard .brow{align-items:flex-start}
+  .home-dashboard .brow svg{width:18px;height:18px}
+  .home-dashboard .brow .v{font-size:13px;white-space:normal}
+  .home-dashboard .favgrid{gap:8px}
 }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001s!important;transition-duration:.001s!important}

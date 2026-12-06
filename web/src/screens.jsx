@@ -95,14 +95,13 @@ export function Home() {
   const [drag, setDrag] = useState(null)
   const [over, setOver] = useState(null)
   return (
-    <>
+    <div className="home-dashboard">
       <div className="pagehead enter"><h1>Главная</h1><div className="right">
         <button className="btn btn-ghost btn-sm" onClick={() => actions.tick()}><Icon name="trend" /> Обновить котировки</button>
         <button className="btn btn-brand btn-sm" onClick={() => actions.openTopup()}><Icon name="plus" /> Пополнить</button>
       </div>
-      <span className="sub">Демо-портфель и аккаунт · котировки MOEX загружаются по API · новости и история обновляются по API</span></div>
-      <div className="balance enter" style={{ '--d': '.05s' }}>
-        <svg className="arrowbg" viewBox="0 0 240 240"><path d="M30 210 L150 90 L120 88 L190 30 L182 108 L160 100 L60 220 Z" fill="#E8112D" /><path d="M10 190 C 80 150 120 190 230 60" stroke="#E8112D" strokeWidth="10" fill="none" opacity=".5" strokeLinecap="round" /></svg>
+      <span className="sub">Учебный портфель, избранные инструменты и свежие новости рынка.</span></div>
+      <div className="balance home-balance enter" style={{ '--d': '.05s' }}>
         <div className="bleft"><div className="lbl"><span className="live" />Ваш инвестиционный счёт</div>
           <div className="bnum js-total">{fmtMoney(totalVal(account), account.settings.compact)}</div>
           <div className={`bchange ${up ? '' : 'neg'}`}><Icon name={up ? 'up' : 'down'} /><span>{moneySigned(d)}</span><span style={{ opacity: .6 }}>•</span><span>{fmtPct(pct)} за день</span></div>
@@ -111,7 +110,6 @@ export function Home() {
           <div className="brow"><Icon name="coins" /><div><div className="t">Свободные средства</div><div className="v">{fmtMoney(account.cash, account.settings.compact)}</div></div></div>
           <div className="brow"><Icon name="trend" /><div><div className="t">В инвестициях</div><div className="v">{fmtMoney(investedVal(account), account.settings.compact)}</div></div></div>
         </div>
-        <div className="bcta"><button className="btn btn-brand" onClick={() => actions.openTopup()}><Icon name="plus" /> Пополнить</button></div>
       </div>
       <div className="sechead enter" style={{ '--d': '.1s' }}><h2>Избранные инструменты</h2><span className="hint">перетащите карточки для порядка</span>
         <button className="link" onClick={() => actions.market()}>Все активы <Icon name="arrR" /></button></div>
@@ -182,7 +180,7 @@ export function Home() {
           <button className="btn btn-brand lbtn" onClick={() => actions.openLesson(1)}>Читать статью <Icon name="arrR" /></button>
         </div>
       </div>
-    </>
+    </div>
   )
 }
 
