@@ -36,7 +36,7 @@ function Status({ suspended, expirationDate }) {
   return <span className={style}>{text}</span>
 }
 
-export default function SchoolDashboard({ token }) {
+export default function SchoolDashboard({ token, compactRows = false }) {
   const [items, setItems] = useState([])
   const [total, setTotal] = useState(0)
   const [offset, setOffset] = useState(0)
@@ -179,7 +179,7 @@ export default function SchoolDashboard({ token }) {
       </div>
       {exportError && <div className="school-alert" role="alert">{exportError}</div>}
       <section className="school-layout">
-        <div className="card school-roster enter">
+        <div className={`card school-roster enter${compactRows ? ' compact-rows' : ''}`}>
           <form className="school-search" onSubmit={search}>
             <Icon name="search" />
             <input value={queryInput} onChange={event => setQueryInput(event.target.value)} placeholder="Имя или email ученика" aria-label="Поиск учеников" />
@@ -193,8 +193,20 @@ export default function SchoolDashboard({ token }) {
                   <thead><tr><th>Ученик</th><th>Доступ до</th><th>Статус</th></tr></thead>
                   <tbody>
                     {items.map(student => (
-                      <tr key={student.studentId} className={student.studentId === selectedId ? 'selected' : ''}>
-                        <td><button className="school-student-link" onClick={() => setSelectedId(student.studentId)}><b>{student.login || student.email}</b><small>{student.email}</small></button></td>
+                      <tr
+                        key={student.studentId}
+                        className={student.studentId === selectedId ? 'selected' : ''}
+                        tabIndex={0}
+                        aria-label={`Открыть профиль ученика ${student.login || student.email}`}
+                        onClick={() => setSelectedId(student.studentId)}
+                        onKeyDown={event => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault()
+                            setSelectedId(student.studentId)
+                          }
+                        }}
+                      >
+                        <td><div className="school-student-link"><b>{student.login || student.email}</b><small>{student.email}</small></div></td>
                         <td>{formatDate(student.expirationDate)}</td>
                         <td><Status suspended={student.suspended} expirationDate={student.expirationDate} /></td>
                       </tr>

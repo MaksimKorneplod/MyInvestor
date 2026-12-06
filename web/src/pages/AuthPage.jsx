@@ -133,11 +133,11 @@ export default function AuthPage({ onAuthenticated }) {
               </div>
               {reg && (
                 <label className="afield">Логин
-                  <input value={school.login} maxLength={50} autoComplete="username" placeholder="Например, школа № 12" onChange={e => setSchool({ ...school, login: e.target.value })} />
+                  <input value={school.login} maxLength={50} autoComplete="nickname" placeholder="Например, школа № 12" onChange={e => setSchool({ ...school, login: e.target.value })} />
                 </label>
               )}
               <label className="afield">Email
-                <input type="email" value={school.email} autoComplete="email" placeholder="name@school.ru" onChange={e => setSchool({ ...school, email: e.target.value })} />
+                <input type="email" value={school.email} autoComplete="username" placeholder="name@school.ru" onChange={e => setSchool({ ...school, email: e.target.value })} />
               </label>
               <label className="afield">Пароль
                 <span className="password-wrap">
@@ -160,7 +160,7 @@ export default function AuthPage({ onAuthenticated }) {
               <h2>Вход для ученика</h2>
               <p className="asub">Используй данные, которые выдал преподаватель.</p>
               <label className="afield">Email
-                <input type="email" value={student.email} autoComplete="email" onChange={e => setStudent({ ...student, email: e.target.value })} />
+                <input type="email" value={student.email} autoComplete="username" onChange={e => setStudent({ ...student, email: e.target.value })} />
               </label>
               <label className="afield">Пароль
                 <span className="password-wrap">
