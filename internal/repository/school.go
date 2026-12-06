@@ -40,3 +40,17 @@ func (s SchoolStore) CreateSchoolSession(ctx context.Context, schoolID, tokenHas
 	)
 	return err
 }
+
+func (s SchoolStore) FindActiveSchoolSession(ctx context.Context, tokenHash string) (string, error) {
+	var schoolID string
+	err := s.Pool.QueryRow(ctx, `
+		SELECT school_id::text
+		FROM school_sessions
+		WHERE token_hash = $1 AND expires_at > now()`,
+		tokenHash,
+	).Scan(&schoolID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", service.ErrSessionNotFound
+	}
+	return schoolID, err
+}

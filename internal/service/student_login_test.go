@@ -16,6 +16,7 @@ type studentLoginStoreStub struct {
 	passwordHash   string
 	entryDate      time.Time
 	expirationDate time.Time
+	suspended      bool
 	findErr        error
 	sessionErr     error
 	savedID        string
@@ -24,9 +25,9 @@ type studentLoginStoreStub struct {
 	sessionCalls   int
 }
 
-func (s *studentLoginStoreStub) FindStudent(_ context.Context, email string) (string, string, time.Time, time.Time, error) {
+func (s *studentLoginStoreStub) FindStudent(_ context.Context, email string) (string, string, time.Time, time.Time, bool, error) {
 	s.email = email
-	return s.studentID, s.passwordHash, s.entryDate, s.expirationDate, s.findErr
+	return s.studentID, s.passwordHash, s.entryDate, s.expirationDate, s.suspended, s.findErr
 }
 
 func (s *studentLoginStoreStub) CreateStudentSession(_ context.Context, studentID, tokenHash string, expiresAt time.Time) error {
@@ -260,6 +261,7 @@ func TestStudentLoginAuthenticateExpiredAccess(t *testing.T) {
 		passwordHash:   "stored-hash",
 		expirationDate: time.Date(2026, time.April, 1, 0, 0, 0, 0, time.UTC),
 	}
+
 	now := time.Date(2026, time.April, 2, 12, 0, 0, 0, time.UTC)
 
 	got, err := newStudentLoginForTest(store, now).Authenticate(context.Background(), "student@example.com", "correct password")
@@ -268,6 +270,29 @@ func TestStudentLoginAuthenticateExpiredAccess(t *testing.T) {
 	}
 	if got.AccessToken != "" || store.sessionCalls != 0 {
 		t.Fatal("expired account received a token or session")
+	}
+}
+
+func TestStudentLoginAuthenticateSuspendedAfterPasswordVerification(t *testing.T) {
+	store := &studentLoginStoreStub{
+		studentID:      "student-id",
+		passwordHash:   "stored-hash",
+		entryDate:      time.Date(2026, time.April, 1, 0, 0, 0, 0, time.UTC),
+		expirationDate: time.Date(2026, time.April, 30, 0, 0, 0, 0, time.UTC),
+		suspended:      true,
+	}
+	now := time.Date(2026, time.April, 2, 12, 0, 0, 0, time.UTC)
+
+	_, err := newStudentLoginForTest(store, now).Authenticate(context.Background(), "student@example.com", "wrong password")
+	if !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("Authenticate() with wrong password error = %v, want invalid credentials", err)
+	}
+	_, err = newStudentLoginForTest(store, now).Authenticate(context.Background(), "student@example.com", "correct password")
+	if !errors.Is(err, ErrAccessSuspended) {
+		t.Fatalf("Authenticate() with correct password error = %v, want suspended access", err)
+	}
+	if store.sessionCalls != 0 {
+		t.Fatal("session was created for a suspended student")
 	}
 }
 

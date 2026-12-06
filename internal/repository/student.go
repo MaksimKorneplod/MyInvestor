@@ -13,22 +13,56 @@ import (
 type StudentStore struct{ Pool *pgxpool.Pool }
 
 // FindStudent returns entry_date before expiration_date.
-func (s StudentStore) FindStudent(ctx context.Context, email string) (studentID, passwordHash string, entryDate, expirationDate time.Time, err error) {
-	err = s.Pool.QueryRow(ctx, `SELECT student_id::text,password_hash,entry_date,expiration_date FROM student WHERE lower(email)=lower($1)`, email).Scan(&studentID, &passwordHash, &entryDate, &expirationDate)
+func (s StudentStore) FindStudent(ctx context.Context, email string) (studentID, passwordHash string, entryDate, expirationDate time.Time, suspended bool, err error) {
+	err = s.Pool.QueryRow(ctx, `SELECT student_id::text,password_hash,entry_date,expiration_date,is_suspended FROM student WHERE lower(email)=lower($1)`, email).Scan(&studentID, &passwordHash, &entryDate, &expirationDate, &suspended)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", "", time.Time{}, time.Time{}, service.ErrAccountNotFound
+		return "", "", time.Time{}, time.Time{}, false, service.ErrAccountNotFound
 	}
 	if err != nil {
-		return "", "", time.Time{}, time.Time{}, err
+		return "", "", time.Time{}, time.Time{}, false, err
 	}
-	return studentID, passwordHash, entryDate, expirationDate, nil
+	return studentID, passwordHash, entryDate, expirationDate, suspended, nil
 }
 
 func (s StudentStore) CreateStudentSession(ctx context.Context, studentID, tokenHash string, expiresAt time.Time) error {
-	_, err := s.Pool.Exec(ctx, `
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var suspended, notStarted, expired bool
+	var expirationDate time.Time
+	if err := tx.QueryRow(ctx, `
+		SELECT is_suspended,
+		       entry_date > (now() AT TIME ZONE 'UTC')::date,
+		       expiration_date < (now() AT TIME ZONE 'UTC')::date,
+		       expiration_date
+		FROM student
+		WHERE student_id = $1
+		FOR UPDATE`,
+		studentID,
+	).Scan(&suspended, &notStarted, &expired, &expirationDate); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return service.ErrAccountNotFound
+		}
+		return err
+	}
+	if suspended {
+		return service.ErrAccessSuspended
+	}
+	if notStarted {
+		return service.ErrAccessNotStarted
+	}
+	if expired || expiresAt.After(expirationDate.AddDate(0, 0, 1)) || !expiresAt.After(time.Now()) {
+		return service.ErrAccessExpired
+	}
+	if _, err := tx.Exec(ctx, `
 		INSERT INTO student_sessions (student_id, token_hash, expires_at)
 		VALUES ($1, $2, $3)`,
 		studentID, tokenHash, expiresAt,
-	)
-	return err
+	); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }

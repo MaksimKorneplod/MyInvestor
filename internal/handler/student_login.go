@@ -51,6 +51,8 @@ func StudentLogin(s studentLoginService) http.HandlerFunc {
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": "Account access has not started yet."})
 		case errors.Is(err, service.ErrAccessExpired):
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": "Account access has expired."})
+		case errors.Is(err, service.ErrAccessSuspended):
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "Account access has been suspended."})
 		case err != nil:
 			slog.Error("student login failed", "error", err)
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Internal server error."})

@@ -13,11 +13,12 @@ import (
 var (
 	ErrAccessNotStarted = errors.New("access has not started")
 	ErrAccessExpired    = errors.New("access expired")
+	ErrAccessSuspended  = errors.New("access suspended")
 )
 
 type StudentLoginStore interface {
-	// FindStudent returns entry_date before expiration_date.
-	FindStudent(ctx context.Context, email string) (studentID, passwordHash string, entryDate, expirationDate time.Time, err error)
+	// FindStudent returns entry_date before expiration_date and suspension state.
+	FindStudent(ctx context.Context, email string) (studentID, passwordHash string, entryDate, expirationDate time.Time, suspended bool, err error)
 	CreateStudentSession(ctx context.Context, studentID, tokenHash string, expiresAt time.Time) error
 }
 
@@ -33,7 +34,7 @@ func (s StudentLogin) Authenticate(ctx context.Context, email, password string) 
 		return LoginSession{}, errors.New("student login store is nil")
 	}
 	email = strings.ToLower(strings.TrimSpace(email))
-	studentID, hash, entryDate, expirationDate, err := s.Store.FindStudent(ctx, email)
+	studentID, hash, entryDate, expirationDate, suspended, err := s.Store.FindStudent(ctx, email)
 	if err != nil {
 		if errors.Is(err, ErrAccountNotFound) {
 			verifyPassword := s.passwordVerifier()
@@ -49,6 +50,9 @@ func (s StudentLogin) Authenticate(ctx context.Context, email, password string) 
 			return LoginSession{}, ErrInvalidCredentials
 		}
 		return LoginSession{}, fmt.Errorf("verify stored password: %w", err)
+	}
+	if suspended {
+		return LoginSession{}, ErrAccessSuspended
 	}
 
 	now := s.clock()

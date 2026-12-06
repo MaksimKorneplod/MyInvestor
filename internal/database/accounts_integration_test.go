@@ -43,6 +43,14 @@ func TestSchoolAccountsMigration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	accessUp, err := os.ReadFile("../../migrations/000006_student_access.up.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	accessDown, err := os.ReadFile("../../migrations/000006_student_access.down.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for cycle := 0; cycle < 2; cycle++ {
 		if _, err = conn.Exec(ctx, string(up)); err != nil {
 			t.Fatal(err)
@@ -55,6 +63,19 @@ func TestSchoolAccountsMigration(t *testing.T) {
 			t.Fatal("duplicate email accepted")
 		}
 		if err = conn.QueryRow(ctx, `INSERT INTO student(school_id,login,email,password_hash,expiration_date) VALUES ($1,'student','student@example.com','hash',CURRENT_DATE+365) RETURNING student_id::text`, school).Scan(&student); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = conn.Exec(ctx, string(accessUp)); err != nil {
+			t.Fatal(err)
+		}
+		var suspended bool
+		if err = conn.QueryRow(ctx, `SELECT is_suspended FROM student WHERE student_id=$1`, student).Scan(&suspended); err != nil || suspended {
+			t.Fatalf("new student suspension default = %t, err=%v; want false", suspended, err)
+		}
+		if _, err = conn.Exec(ctx, `UPDATE student SET is_suspended=true WHERE student_id=$1`, student); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = conn.Exec(ctx, string(accessDown)); err != nil {
 			t.Fatal(err)
 		}
 		var balance int64
