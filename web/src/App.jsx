@@ -9,6 +9,7 @@ import AuthPage from './pages/AuthPage'
 import { clearSession, loadSession, saveSession } from './session'
 import { initials } from './format'
 import SchoolDashboard from './SchoolDashboard'
+import SchoolSettings from './SchoolSettings'
 
 const NAV = [['home', 'home', 'Главная'], ['portfolio', 'case', 'Портфель'], ['rating', 'trophy', 'Рейтинг'], ['news', 'news', 'Новости'], ['learn', 'book', 'Обучение'], ['settings', 'gear', 'Настройки']]
 
@@ -205,10 +206,32 @@ function Modal() {
 function SchoolShell({ session, onLeave }) {
   const [active, setActive] = useState('students')
   const [menuOpen, setMenuOpen] = useState(false)
+  const [preferences, setPreferences] = useState(() => loadSchoolPreferences(session.email))
+  const [preferencesError, setPreferencesError] = useState('')
+
+  useEffect(() => {
+    document.body.dataset.palette = preferences.palette
+    document.body.dataset.motion = preferences.motion ? 'on' : 'off'
+    return () => {
+      delete document.body.dataset.palette
+      delete document.body.dataset.motion
+    }
+  }, [preferences.palette, preferences.motion])
 
   function navigate(page) {
     setActive(page)
     setMenuOpen(false)
+  }
+
+  function updatePreferences(update) {
+    const next = { ...preferences, ...update }
+    setPreferences(next)
+    setPreferencesError('')
+    try {
+      localStorage.setItem(`myinvestor.school.preferences.${session.email}`, JSON.stringify(next))
+    } catch {
+      setPreferencesError('Не удалось сохранить настройки в этом браузере.')
+    }
   }
 
   return (
@@ -221,6 +244,7 @@ function SchoolShell({ session, onLeave }) {
         <nav className="snav" aria-label="Навигация школы">
           <button className={active === 'students' ? 'on' : ''} onClick={() => navigate('students')}><Icon name="users" /><span>Ученики</span></button>
           <button className={active === 'rating' ? 'on' : ''} onClick={() => navigate('rating')}><Icon name="trophy" /><span>Рейтинг</span></button>
+          <button className={active === 'settings' ? 'on' : ''} onClick={() => navigate('settings')}><Icon name="gear" /><span>Настройки</span></button>
         </nav>
         <div className="spromo">
           <p>Управляйте доступом и следите за прогрессом учеников.</p>
@@ -230,24 +254,45 @@ function SchoolShell({ session, onLeave }) {
       <div className="main">
         <header className="topbar school-topbar">
           <button className="burger" aria-label="Открыть меню" onClick={() => setMenuOpen(value => !value)}><Icon name="menu" /></button>
-          <div className="school-topbar-title">{active === 'rating' ? 'Рейтинг' : 'Кабинет школы'}</div>
+          <div className="school-topbar-title">{active === 'rating' ? 'Рейтинг' : active === 'settings' ? 'Настройки' : 'Кабинет школы'}</div>
           <span className="school-email">{session.login || session.email}</span>
           <button className="btn btn-ghost btn-sm" onClick={onLeave}>Выйти</button>
         </header>
         <main className="page">
-          {active === 'students' ? <SchoolDashboard token={session.accessToken} /> : <Rating />}
+          {active === 'students'
+            ? <SchoolDashboard token={session.accessToken} compactRows={preferences.compactRows} />
+            : active === 'rating'
+              ? <Rating />
+              : <SchoolSettings preferences={preferences} onChange={updatePreferences} error={preferencesError} />}
         </main>
       </div>
     </>
   )
 }
 
+function loadSchoolPreferences(email) {
+  const defaults = { palette: 'classic', motion: true, compactRows: false }
+  try {
+    const saved = JSON.parse(localStorage.getItem(`myinvestor.school.preferences.${email}`) || '{}')
+    return {
+      palette: saved.palette === 'deutan' ? 'deutan' : defaults.palette,
+      motion: typeof saved.motion === 'boolean' ? saved.motion : defaults.motion,
+      compactRows: typeof saved.compactRows === 'boolean' ? saved.compactRows : defaults.compactRows,
+    }
+  } catch {
+    return defaults
+  }
+}
+
 export default function App() {
   const [session, setSession] = useState(loadSession)
+  const [transitioning, setTransitioning] = useState(false)
 
   function enter(nextSession) {
     saveSession(nextSession)
     setSession(nextSession)
+    setTransitioning(true)
+    window.setTimeout(() => setTransitioning(false), 1100)
   }
 
   function leave() {
@@ -255,6 +300,14 @@ export default function App() {
     setSession(null)
   }
 
-  if (!session) return <AuthPage onAuthenticated={enter} />
-  return <StudioProvider>{session.role === 'school' ? <SchoolShell session={session} onLeave={leave} /> : <Shell session={session} onLeave={leave} />}</StudioProvider>
+  return (
+    <>
+      {!session
+        ? <AuthPage onAuthenticated={enter} />
+        : <StudioProvider>{session.role === 'school' ? <SchoolShell session={session} onLeave={leave} /> : <Shell session={session} onLeave={leave} />}</StudioProvider>}
+      {transitioning && <div className="auth-transition" role="status" aria-label="Вход выполнен">
+        <div className="auth-transition-content"><Logo /><span>Добро пожаловать</span><i /></div>
+      </div>}
+    </>
+  )
 }
