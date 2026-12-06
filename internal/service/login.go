@@ -12,6 +12,7 @@ import (
 var (
 	ErrAccountNotFound    = errors.New("account not found")
 	ErrInvalidCredentials = errors.New("invalid credentials")
+	ErrSessionNotFound    = errors.New("session not found")
 )
 
 type SchoolCredentials struct {

@@ -493,7 +493,7 @@ paths:
               example:
                 error: Invalid email or password.
         '403':
-          description: Returned only after successful password verification if the student's access has not started yet or has expired; this does not reveal account existence by email alone.
+          description: Returned only after successful password verification if the student's access has not started, has expired, or is suspended.
           content:
             application/json:
               schema:
@@ -507,6 +507,174 @@ paths:
                   summary: Student access has expired
                   value:
                     error: Account access has expired.
+                accessSuspended:
+                  summary: Student access is suspended
+                  value:
+                    error: Account access has been suspended.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/schools/students:
+    get:
+      operationId: listSchoolStudents
+      summary: List students belonging to the authenticated school
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Paginated school roster. Progress fields come only from server-persisted balance and trading records; lessons and XP are not synchronized yet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SchoolStudentPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/schools/students/{studentID}:
+    get:
+      operationId: getSchoolStudent
+      summary: Get a student's access and trading details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: studentID
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Student details and up to 50 recent trades.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SchoolStudentDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Student not found in the authenticated school's roster.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/schools/students/{studentID}/access:
+    patch:
+      operationId: updateSchoolStudentAccess
+      summary: Change a student's expiration date or suspension state
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: studentID
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SchoolStudentAccessUpdate'
+            example:
+              expirationDate: '2027-06-30'
+              suspended: false
+      responses:
+        '200':
+          description: Updated student details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SchoolStudentDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Student not found in the authenticated school's roster.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/schools/reports/students.csv:
+    get:
+      operationId: exportSchoolStudentsReport
+      summary: Export a page of school student access and trading summary as CSV
+      description: |
+        The CSV includes access dates, suspension status, balance in minor
+        currency units, open position count, trade count and last trade time.
+        Lessons and XP are not included because they are not persisted by the
+        student application yet. Use X-Next-Offset with the same filters to
+        retrieve subsequent pages.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 5000
+            default: 500
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: UTF-8 CSV attachment. X-Total-Count, X-Limit, X-Offset, and optional X-Next-Offset describe pagination.
+          headers:
+            X-Total-Count:
+              schema:
+                type: integer
+            X-Limit:
+              schema:
+                type: integer
+            X-Offset:
+              schema:
+                type: integer
+            X-Next-Offset:
+              schema:
+                type: integer
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalServerError'
   /api/v1/logout:
@@ -718,6 +886,112 @@ components:
         offset:
           type: integer
           example: 0
+    SchoolStudentSummary:
+      type: object
+      required: [studentId, login, email, entryDate, expirationDate, suspended, balanceMinorUnits, positionsCount, tradesCount]
+      properties:
+        studentId:
+          type: string
+          format: uuid
+        login:
+          type: string
+        email:
+          type: string
+          format: email
+        entryDate:
+          type: string
+          format: date
+        expirationDate:
+          type: string
+          format: date
+        suspended:
+          type: boolean
+        balanceMinorUnits:
+          type: integer
+          format: int64
+          description: Minor currency units, matching student_info.balance.
+        positionsCount:
+          type: integer
+        tradesCount:
+          type: integer
+        lastTradeAt:
+          type: string
+          format: date-time
+          nullable: true
+    SchoolStudentPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SchoolStudentSummary'
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+    SchoolStudentPosition:
+      type: object
+      required: [isin, quantity, averagePrice]
+      properties:
+        isin:
+          type: string
+        quantity:
+          type: integer
+          format: int64
+        averagePrice:
+          type: string
+          description: Decimal value returned as a string to preserve precision.
+    SchoolStudentTrade:
+      type: object
+      required: [tradeId, isin, side, quantity, price, executedAt]
+      properties:
+        tradeId:
+          type: integer
+          format: int64
+        isin:
+          type: string
+        side:
+          type: string
+          enum: [buy, sell]
+        quantity:
+          type: integer
+          format: int64
+        price:
+          type: string
+          description: Decimal value returned as a string to preserve precision.
+        executedAt:
+          type: string
+          format: date-time
+    SchoolStudentDetail:
+      allOf:
+        - $ref: '#/components/schemas/SchoolStudentSummary'
+        - type: object
+          required: [positions, recentTrades]
+          properties:
+            positions:
+              type: array
+              items:
+                $ref: '#/components/schemas/SchoolStudentPosition'
+            recentTrades:
+              type: array
+              description: Up to 50 most recent trades.
+              items:
+                $ref: '#/components/schemas/SchoolStudentTrade'
+    SchoolStudentAccessUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        expirationDate:
+          type: string
+          format: date
+          description: Must not precede the student's entryDate.
+        suspended:
+          type: boolean
+          description: Suspending revokes all current student sessions.
 
     SchoolRegistrationError:
       type: object

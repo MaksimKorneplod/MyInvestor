@@ -118,6 +118,11 @@ func TestStudentLoginAccessForbidden(t *testing.T) {
 			err:  service.ErrAccessExpired,
 			body: "{\"error\":\"Account access has expired.\"}\n",
 		},
+		{
+			name: "access suspended",
+			err:  service.ErrAccessSuspended,
+			body: "{\"error\":\"Account access has been suspended.\"}\n",
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			recorder := httptest.NewRecorder()
