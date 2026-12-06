@@ -5,6 +5,9 @@ import { LESSONS, TRADERS, chgOf, dayPL, fmt2, fmtMoney, fmtPct, levelOf, myRet,
 import { Drawers, Home, Learn, NewsFeed, Portfolio, Rating, Settings } from './screens'
 import { MarketScreen, TickerPage } from './board'
 import { StudioProvider, useStudio } from './studio'
+import AuthPage from './pages/AuthPage'
+import { clearSession, loadSession, saveSession } from './session'
+import { initials } from './format'
 
 const NAV = [['home', 'home', 'Главная'], ['portfolio', 'case', 'Портфель'], ['rating', 'trophy', 'Рейтинг'], ['news', 'news', 'Новости'], ['learn', 'book', 'Обучение'], ['settings', 'gear', 'Настройки']]
 
@@ -20,7 +23,7 @@ function Defs() {
   )
 }
 
-function Shell() {
+function Shell({ session, onLeave }) {
   const { model, actions } = useStudio()
   const account = model.account
   const searchRef = useRef(null)
@@ -118,11 +121,8 @@ function Shell() {
           </div></div>
           <div className="totalchip" title="Стоимость счёта"><span>{fmtMoney(totalVal(account), account.settings.compact)}</span><span className={`d ${pct >= 0 ? 'up' : 'down'}`}>{fmtPct(pct)}</span></div>
           <button className="tbtn" aria-label="Обновить котировки" title="Обновить котировки" onClick={() => actions.tick()}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.3" /><path d="M21 3v6h-6" /></svg></button>
-          <button className="tbtn" aria-pressed={account.settings.sound} aria-label={account.settings.sound ? 'Звук включён' : 'Звук выключен'} title="Звук" onClick={() => actions.soundToggle()}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{account.settings.sound ? <><path d="M11 5L6 9H2v6h4l5 4V5z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /></> : <><path d="M11 5L6 9H2v6h4l5 4V5z" /><path d="M22 9l-6 6M16 9l6 6" /></>}</svg>
-          </button>
           <button ref={bellRef} className="tbtn" aria-label="Уведомления" onClick={() => actions.toggleDD('notif')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6" /><path d="M10 19a2 2 0 0 0 4 0" /></svg>{unread > 0 && <span className="badge">{unread}</span>}</button>
-          <button ref={avatarRef} className="avatarbtn" aria-label="Профиль" onClick={() => actions.toggleDD('avatar')}><i>АК</i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg></button>
+          <button ref={avatarRef} className="avatarbtn" aria-label="Профиль" onClick={() => actions.toggleDD('avatar')}><i>{initials(session.login || session.email)}</i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg></button>
         </header>
         <main className="page">
           {model.page === 'home' && <Home />}
@@ -155,11 +155,13 @@ function Shell() {
       )}
       {model.dd === 'avatar' && (
         <div className="dd open" role="dialog" aria-label="Профиль" style={place(avatarRef.current)}>
-          <div className="avmenu"><div className="avt"><i>АК</i><div><b>АК · демо-трейдер</b><span>Уровень {level} · {account.xp} XP · счёт {fmtMoney(totalVal(account), account.settings.compact)}</span></div></div>
+          <div className="avmenu"><div className="avt"><i>{initials(session.login || session.email)}</i><div><b>{session.role === 'school' ? 'Обучающая площадка' : 'Ученик'}</b><span>{session.email}</span></div></div>
+            <div className="avt"><div><span>Уровень {level} · {account.xp} XP · демо-счёт {fmtMoney(totalVal(account), account.settings.compact)}</span></div></div>
             <div className="xpbar"><i style={{ width: `${account.xp % 100}%` }} /></div>
             <button className="btn btn-ghost btn-sm" onClick={() => actions.nav('rating')}><Icon name="trophy" /> Мой рейтинг · #{rank}</button>
             <button className="btn btn-ghost btn-sm" onClick={() => actions.nav('settings')}><Icon name="gear" /> Настройки</button>
             <button className="btn btn-ghost btn-sm" onClick={() => actions.exportJSON()}><Icon name="download" /> Экспорт данных</button>
+            <button className="btn btn-down btn-sm" onClick={onLeave}>Выйти</button>
           </div>
         </div>
       )}
@@ -200,5 +202,18 @@ function Modal() {
 }
 
 export default function App() {
-  return <StudioProvider><Shell /></StudioProvider>
+  const [session, setSession] = useState(loadSession)
+
+  function enter(nextSession) {
+    saveSession(nextSession)
+    setSession(nextSession)
+  }
+
+  function leave() {
+    clearSession()
+    setSession(null)
+  }
+
+  if (!session) return <AuthPage onAuthenticated={enter} />
+  return <StudioProvider><Shell session={session} onLeave={leave} /></StudioProvider>
 }

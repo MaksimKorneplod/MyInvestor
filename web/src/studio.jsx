@@ -42,20 +42,6 @@ export function marketRows(model) {
   return list
 }
 
-function beep(kind) {
-  try {
-    const ctx = new AudioContext()
-    const o = ctx.createOscillator()
-    const g = ctx.createGain()
-    o.connect(g); g.connect(ctx.destination)
-    o.frequency.value = kind === 'error' ? 180 : kind === 'coin' ? 880 : kind === 'tick' ? 520 : 660
-    g.gain.value = .04
-    o.start()
-    o.stop(ctx.currentTime + .08)
-    setTimeout(() => ctx.close(), 200)
-  } catch { /* звук необязателен */ }
-}
-
 export function StudioProvider({ children }) {
   const [model, setModel] = useState(() => ({
     account: loadAccount(),
@@ -91,7 +77,7 @@ export function StudioProvider({ children }) {
     setTimeout(() => setModel(m => ({ ...m, toasts: m.toasts.filter(item => item.id !== id) })), 4200)
   }
 
-  const snd = (kind) => { if (accountRef.current.settings.sound) beep(kind) }
+  const snd = () => {}
 
   const commit = (recipe, { sound, note, undoLabel } = {}) => {
     setModel(m => {
@@ -518,7 +504,6 @@ export function StudioProvider({ children }) {
       setModel(m => {
         const account = clone(m.account)
         if (key === 'compact') account.settings.compact = !account.settings.compact
-        if (key === 'sound') account.settings.sound = !account.settings.sound
         if (key === 'autoTick') account.settings.autoTick = !account.settings.autoTick
         if (key === 'motion') account.settings.motion = account.settings.motion === 'on' ? 'off' : 'on'
         persist(account)
@@ -529,11 +514,6 @@ export function StudioProvider({ children }) {
       snd('click')
       setModel(m => { const account = clone(m.account); account.settings.palette = palette; persist(account); return { ...m, account } })
       toast(palette === 'deutan' ? 'Палитра применена: синий / оранжевый' : 'Палитра применена: классическая', 'info')
-    },
-    soundToggle() {
-      setModel(m => { const account = clone(m.account); account.settings.sound = !account.settings.sound; persist(account); return { ...m, account } })
-      toast(!accountRef.current.settings.sound ? 'Звук включён' : 'Звук выключен', 'info')
-      if (!accountRef.current.settings.sound) snd('success')
     },
     exportJSON() {
       const blob = new Blob([JSON.stringify(model.account, null, 2)], { type: 'application/json' })

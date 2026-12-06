@@ -132,7 +132,7 @@ export function seedAccount() {
     views: [{ id: 'v1', name: 'Технологии · рост', q: '', sec: 'tech', sort: 'chg', dir: -1 }],
     baseTotal: 34200 + invested,
     tickSeed: 0,
-    settings: { palette: 'classic', compact: false, sound: true, autoTick: true, motion: 'on' },
+    settings: { palette: 'classic', compact: false, autoTick: true, motion: 'on' },
     mkt: { q: '', sec: 'all', sort: 'chg', dir: -1 },
     hist: { f: 'all' },
     ptab: 'hold',

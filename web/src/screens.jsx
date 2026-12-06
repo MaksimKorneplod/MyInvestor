@@ -382,7 +382,6 @@ export function Settings() {
           <div className="palpreview" style={{ margin: '-6px 0 10px 54px' }}><i style={{ background: 'var(--up)' }} /><i style={{ background: 'var(--down)' }} /><i style={{ background: '#4F8DF7' }} /><i style={{ background: '#F5A623' }} /><i style={{ background: '#EC4899' }} /><i style={{ background: '#2DD4BF' }} /></div>
           {row('coins', 'Компактные суммы', 'Показывать $128,4к вместо полных значений на карточках счёта.', sw('compact', settings.compact))}
           {row('eye', 'Анимации и фон', 'Живой фон, входные анимации, конфетти и плавные числа.', sw('motion', settings.motion === 'on'))}
-          {row('zap', 'Звук интерфейса', 'Клики, подтверждения сделок и ошибки. Управляется и кнопкой в шапке.', sw('sound', settings.sound))}
         </div>
         <div className="card"><div className="sechead" style={{ marginBottom: 6 }}><h2 style={{ fontSize: 16 }}>Данные симулятора</h2></div>
           {row('trend', 'Автообновление котировок', 'Лёгкий тик цен каждые 45 секунд, пока вкладка активна.', sw('autoTick', settings.autoTick))}
