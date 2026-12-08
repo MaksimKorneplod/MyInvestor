@@ -77,6 +77,8 @@ func main() {
 		Store: repository.SchoolStudentsStore{Pool: dbPool},
 	}))
 	mux.Handle("/api/v1/schools/", schoolAPI)
+	mux.Handle("POST /api/v1/schools/students", handler.SchoolAuth(schoolStore,
+		handler.StudentRegistration(service.StudentRegistration{Store: repository.StudentStore{Pool: dbPool}})))
 	studentLogin := service.StudentLogin{Store: repository.StudentStore{Pool: dbPool}}
 	mux.HandleFunc("POST /api/v1/student/login", handler.StudentLogin(studentLogin))
 	feedURL := os.Getenv("RSS_FEED_URL")
