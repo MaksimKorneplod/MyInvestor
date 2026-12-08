@@ -514,6 +514,102 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
   /api/v1/schools/students:
+    post:
+      operationId: createSchoolStudent
+      summary: Create a student for the authenticated school
+      description: |
+        Requires an active school session; student tokens are not accepted.
+        The school is taken exclusively from the bearer token. schoolId,
+        school_id, password, balance and all other unknown JSON fields are rejected.
+        Query parameters and custom headers cannot override the school.
+        Login is trimmed; email is trimmed and lowercased. Student logins and
+        emails are globally unique, case-insensitively, across schools.
+        entryDate is today's UTC date. expirationDate is inclusive in UTC and
+        must be today or later. Access is initially not suspended.
+        The student, profile and balance are committed atomically. Initial balance
+        is 100000 minor units (1000.00); streak is zero, last activity is null,
+        favorites, portfolio positions and trade history are empty.
+        The server generates a password using 24 cryptographically random bytes
+        (192 bits), encoded as 32 base64url characters without padding. Only a
+        PBKDF2-HMAC-SHA256 hash (600000 iterations, random 128-bit salt) is stored.
+        initialPassword is returned only in this successful creation response,
+        with Cache-Control: no-store. Use HTTPS outside local development; never
+        log response bodies or credentials. The school must deliver credentials
+        privately to the participant. The password works with /api/v1/student/login;
+        it is not a single-use token and no forced password change is implemented.
+        It cannot be retrieved again. If the response is lost, a retry may return
+        409; this endpoint provides no credential recovery or idempotency key.
+        There is no public participant registration endpoint.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [login, email, expirationDate]
+              properties:
+                login:
+                  type: string
+                  minLength: 1
+                  maxLength: 50
+                  description: Nonblank after trimming; NUL characters are forbidden.
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                expirationDate:
+                  type: string
+                  format: date
+                  description: Inclusive last access day in UTC, today or later.
+            example:
+              login: learner-1
+              email: learner-1@example.com
+              expirationDate: '2027-12-31'
+      responses:
+        '201':
+          description: Student, profile and initial balance committed successfully.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentRegistrationResult'
+        '400':
+          description: Malformed/oversized JSON, unknown fields or invalid login, email or expirationDate. Codes invalid_request or validation_error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentRegistrationError'
+        '401':
+          description: Missing, invalid, expired or revoked school token, or a student token. Code unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentRegistrationError'
+        '409':
+          description: Student login or email already exists. Code account_exists. No credentials returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentRegistrationError'
+        '500':
+          description: Unexpected authentication or creation failure. Code internal. No credentials returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentRegistrationError'
+        '503':
+          description: Concurrent creation limit reached; retry later. Code registration_busy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentRegistrationError'
     get:
       operationId: listSchoolStudents
       summary: List students belonging to the authenticated school
@@ -886,6 +982,48 @@ components:
         offset:
           type: integer
           example: 0
+    StudentRegistrationResult:
+      type: object
+      required: [studentId, schoolId, login, email, entryDate, expirationDate, balanceMinorUnits, initialPassword]
+      properties:
+        studentId:
+          type: string
+          format: uuid
+        schoolId:
+          type: string
+          format: uuid
+        login:
+          type: string
+        email:
+          type: string
+          format: email
+        entryDate:
+          type: string
+          format: date
+        expirationDate:
+          type: string
+          format: date
+        balanceMinorUnits:
+          type: integer
+          format: int64
+          enum: [100000]
+          description: 1000.00 in minor currency units.
+        initialPassword:
+          type: string
+          readOnly: true
+          minLength: 32
+          maxLength: 32
+          pattern: '^[A-Za-z0-9_-]{32}$'
+          description: Secret returned once, only on creation; privately deliver to participant.
+    StudentRegistrationError:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          enum: [invalid_request, validation_error, unauthorized, account_exists, internal, registration_busy]
+        message:
+          type: string
     SchoolStudentSummary:
       type: object
       required: [studentId, login, email, entryDate, expirationDate, suspended, balanceMinorUnits, positionsCount, tradesCount]
