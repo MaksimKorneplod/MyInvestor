@@ -106,3 +106,36 @@ func (s TradeStore) Sell(ctx context.Context, student, isin string, quantity int
 	}
 	return result, tx.Commit(ctx)
 }
+
+func (s TradeStore) Portfolio(ctx context.Context, student string) (int64, []service.PortfolioPosition, error) {
+	rows, err := s.Pool.Query(ctx, `
+  SELECT i.balance, p.instrument_isin,p.quantity,p.average_price::text
+  FROM student_info i LEFT JOIN portfolio_position p USING(student_id)
+  WHERE i.student_id=$1 ORDER BY p.instrument_isin
+ `, student)
+	if err != nil {
+		return 0, nil, err
+	}
+	defer rows.Close()
+	var balance int64
+	positions := make([]service.PortfolioPosition, 0)
+	found := false
+	for rows.Next() {
+		found = true
+		var isin, price *string
+		var quantity *int64
+		if err := rows.Scan(&balance, &isin, &quantity, &price); err != nil {
+			return 0, nil, err
+		}
+		if isin != nil {
+			positions = append(positions, service.PortfolioPosition{ISIN: *isin, Quantity: *quantity, AveragePrice: *price})
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return 0, nil, err
+	}
+	if !found {
+		return 0, nil, pgx.ErrNoRows
+	}
+	return balance, positions, nil
+}
