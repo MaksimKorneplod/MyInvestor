@@ -121,3 +121,44 @@ func TestSellClosesPositionAndRejectsOversell(t *testing.T) {
 		t.Fatalf("positions=%d trades=%d err=%v", positions, trades, err)
 	}
 }
+
+func TestTradeSettlementIsIndependentOfSplitting(t *testing.T) {
+	ctx, pool, student := tradeFixture(t)
+	store := repository.TradeStore{Pool: pool}
+	const isin = "RU0009029540"
+	for _, tc := range []struct {
+		name            string
+		price           string
+		unitPrice       string
+		buy, sell       []int64
+		purchaseBalance int64
+	}{
+		{"split sales", "10.005", "10.01000000", []int64{2}, []int64{1, 1}, 97998},
+		{"split sales at a low price", "0.015", "0.02000000", []int64{2}, []int64{1, 1}, 99996},
+		{"split purchases", "10.004", "10.00000000", []int64{1, 1, 1}, []int64{3}, 97000},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var result service.TradeResult
+			for _, quantity := range tc.buy {
+				trade, err := store.Buy(ctx, student, isin, quantity, tc.price)
+				if err != nil || trade.Price != tc.unitPrice {
+					t.Fatalf("buy: %+v error=%v", trade, err)
+				}
+				result = trade
+			}
+			if result.Balance != tc.purchaseBalance {
+				t.Fatalf("balance after buying: %d", result.Balance)
+			}
+			for _, quantity := range tc.sell {
+				trade, err := store.Sell(ctx, student, isin, quantity, tc.price)
+				if err != nil || trade.Price != tc.unitPrice {
+					t.Fatalf("sell: %+v error=%v", trade, err)
+				}
+				result = trade
+			}
+			if result.Balance != 100000 {
+				t.Fatalf("balance after round trip: %d", result.Balance)
+			}
+		})
+	}
+}

@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"math/big"
 
 	"github.com/MaksimKorneplod/MyInvestor/internal/service"
 	"github.com/jackc/pgx/v5"
@@ -13,6 +14,10 @@ type TradeStore struct{ Pool *pgxpool.Pool }
 
 func (s TradeStore) Buy(ctx context.Context, student, isin string, quantity int64, price string) (service.TradeResult, error) {
 	var result service.TradeResult
+	price, err := settlementPrice(price)
+	if err != nil {
+		return result, err
+	}
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return result, err
@@ -60,6 +65,10 @@ func recordTrade(ctx context.Context, tx pgx.Tx, result *service.TradeResult, st
 
 func (s TradeStore) Sell(ctx context.Context, student, isin string, quantity int64, price string) (service.TradeResult, error) {
 	var result service.TradeResult
+	price, err := settlementPrice(price)
+	if err != nil {
+		return result, err
+	}
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return result, err
@@ -105,6 +114,19 @@ func (s TradeStore) Sell(ctx context.Context, student, isin string, quantity int
 		return result, err
 	}
 	return result, tx.Commit(ctx)
+}
+
+// Round the unit price before multiplying by quantity so batching cannot change proceeds.
+func settlementPrice(price string) (string, error) {
+	unit, ok := new(big.Rat).SetString(price)
+	if !ok || unit.Sign() <= 0 {
+		return "", service.ErrPriceUnavailable
+	}
+	rounded := unit.FloatString(2)
+	if rounded == "0.00" {
+		return "", service.ErrPriceUnavailable
+	}
+	return rounded, nil
 }
 
 func (s TradeStore) Portfolio(ctx context.Context, student string) (int64, []service.PortfolioPosition, error) {

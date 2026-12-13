@@ -777,7 +777,7 @@ paths:
     post:
       operationId: buyInstrument
       summary: Buy shares using the authenticated student's virtual balance
-      description: Trades TQBR shares at the latest available MOEX price. The total is rounded to kopecks, and each successful request places a separate trade.
+      description: Trades TQBR shares at the latest available MOEX price. The unit price is rounded to the nearest kopeck before multiplying by quantity. Each successful request places a separate trade.
       security:
         - bearerAuth: []
       requestBody:
@@ -793,7 +793,7 @@ paths:
                 quantity: {type: integer, minimum: 1, maximum: 1000000}
       responses:
         '201':
-          description: Executed trade. Price is a decimal string in rubles.
+          description: Executed trade. The settled unit price is a decimal string in rubles.
           content:
             application/json:
               schema:
@@ -818,7 +818,7 @@ paths:
         '503':
           description: Market data unavailable.
         '504':
-          description: Market data timeout.
+          description: The overall trade deadline or the market data timeout was exceeded.
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -826,7 +826,7 @@ paths:
     post:
       operationId: sellInstrument
       summary: Sell shares from the authenticated student's virtual portfolio
-      description: Trades TQBR shares at the latest available MOEX price. The total is rounded to kopecks, and each successful request places a separate trade.
+      description: Trades TQBR shares at the latest available MOEX price. The unit price is rounded to the nearest kopeck before multiplying by quantity. Each successful request places a separate trade.
       security:
         - bearerAuth: []
       requestBody:
@@ -842,7 +842,7 @@ paths:
                 quantity: {type: integer, minimum: 1, maximum: 1000000}
       responses:
         '201':
-          description: Executed trade. Price is a decimal string in rubles.
+          description: Executed trade. The settled unit price is a decimal string in rubles.
           content:
             application/json:
               schema:
@@ -867,7 +867,7 @@ paths:
         '503':
           description: Market data unavailable.
         '504':
-          description: Market data timeout.
+          description: The overall trade deadline or the market data timeout was exceeded.
         '500':
           $ref: '#/components/responses/InternalServerError'
 
