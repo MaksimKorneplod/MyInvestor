@@ -6,9 +6,19 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"time"
 
 	"github.com/MaksimKorneplod/MyInvestor/internal/service"
 )
+
+// WithTradeDeadline shares one deadline across authentication and trade execution.
+func WithTradeDeadline(timeout time.Duration, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), timeout)
+		defer cancel()
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
 
 func Trade(action func(context.Context, string, string, int64) (service.TradeResult, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -18,7 +28,12 @@ func Trade(action func(context.Context, string, string, int64) (service.TradeRes
 		}
 		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
 		dec.DisallowUnknownFields()
-		if dec.Decode(&req) != nil || dec.Decode(&struct{}{}) != io.EOF {
+		invalidBody := dec.Decode(&req) != nil || dec.Decode(&struct{}{}) != io.EOF
+		if errors.Is(r.Context().Err(), context.DeadlineExceeded) {
+			writeTradeTimeout(w)
+			return
+		}
+		if invalidBody {
 			writeError(w, 400, "bad_request", "Expected an ISIN and an integer quantity.")
 			return
 		}
@@ -26,6 +41,8 @@ func Trade(action func(context.Context, string, string, int64) (service.TradeRes
 		switch {
 		case err == nil:
 			writeJSON(w, 201, result)
+		case errors.Is(r.Context().Err(), context.DeadlineExceeded):
+			writeTradeTimeout(w)
 		case errors.Is(err, service.ErrInvalidTrade):
 			writeError(w, 400, "bad_request", "Expected an ISIN and a quantity from 1 to 1000000.")
 		case errors.Is(err, service.ErrUnknownInstrument):
@@ -38,4 +55,8 @@ func Trade(action func(context.Context, string, string, int64) (service.TradeRes
 			writeMapped(w, err)
 		}
 	}
+}
+
+func writeTradeTimeout(w http.ResponseWriter) {
+	writeError(w, http.StatusGatewayTimeout, "request_timeout", "Trade request timed out.")
 }

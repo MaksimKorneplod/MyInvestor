@@ -818,7 +818,7 @@ paths:
         '503':
           description: Market data unavailable.
         '504':
-          description: Market data timeout.
+          description: The overall trade deadline or the market data timeout was exceeded.
         '500':
           $ref: '#/components/responses/InternalServerError'
 
