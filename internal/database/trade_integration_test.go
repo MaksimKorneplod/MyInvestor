@@ -98,3 +98,26 @@ func TestBuyIsAtomic(t *testing.T) {
 		t.Fatalf("balance=%d qty=%d avg=%s trades=%d err=%v", balance, quantity, average, trades, err)
 	}
 }
+
+func TestSellClosesPositionAndRejectsOversell(t *testing.T) {
+	ctx, pool, id := tradeFixture(t)
+	store := repository.TradeStore{Pool: pool}
+	const isin = "RU0009029540"
+	if _, err := store.Buy(ctx, id, isin, 2, "10"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Sell(ctx, id, isin, 3, "20"); !errors.Is(err, service.ErrInsufficientQuantity) {
+		t.Fatalf("oversell: %v", err)
+	}
+	for _, want := range []int64{100000, 102000} {
+		result, err := store.Sell(ctx, id, isin, 1, "20")
+		if err != nil || result.Balance != want {
+			t.Fatalf("sale: %+v %v", result, err)
+		}
+	}
+	var positions, trades int
+	err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM portfolio_position), (SELECT count(*) FROM trade_operation)`).Scan(&positions, &trades)
+	if err != nil || positions != 0 || trades != 3 {
+		t.Fatalf("positions=%d trades=%d err=%v", positions, trades, err)
+	}
+}

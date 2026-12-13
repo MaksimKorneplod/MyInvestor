@@ -10,12 +10,14 @@ import (
 )
 
 var (
-	ErrUnknownInstrument   = errors.New("unknown instrument")
-	ErrInvalidTrade        = errors.New("invalid trade")
-	ErrPriceUnavailable    = errors.New("price unavailable")
-	ErrInsufficientBalance = errors.New("insufficient balance")
-	isinPattern            = regexp.MustCompile(`^[A-Z]{2}[A-Z0-9]{9}[0-9]$`)
-	pricePattern           = regexp.MustCompile(`^[0-9]{1,16}(\.[0-9]{1,8})?$`)
+	ErrUnknownInstrument    = errors.New("unknown instrument")
+	ErrInvalidTrade         = errors.New("invalid trade")
+	ErrPriceUnavailable     = errors.New("price unavailable")
+	ErrInsufficientQuantity = errors.New("insufficient quantity")
+	ErrBalanceLimit         = errors.New("balance limit exceeded")
+	ErrInsufficientBalance  = errors.New("insufficient balance")
+	isinPattern             = regexp.MustCompile(`^[A-Z]{2}[A-Z0-9]{9}[0-9]$`)
+	pricePattern            = regexp.MustCompile(`^[0-9]{1,16}(\.[0-9]{1,8})?$`)
 )
 
 func (c *Catalog) ByISIN(ctx context.Context, isin string) (Instrument, error) {
@@ -61,6 +63,7 @@ type Trading struct {
 	Quotes ShareQuotes
 	Store  interface {
 		Buy(context.Context, string, string, int64, string) (TradeResult, error)
+		Sell(context.Context, string, string, int64, string) (TradeResult, error)
 	}
 }
 
@@ -90,4 +93,12 @@ func (s Trading) tradePrice(ctx context.Context, isin string, quantity int64) (s
 		return "", ErrPriceUnavailable
 	}
 	return q.Last.String(), nil
+}
+
+func (s Trading) Sell(ctx context.Context, student, isin string, quantity int64) (TradeResult, error) {
+	price, err := s.tradePrice(ctx, isin, quantity)
+	if err != nil {
+		return TradeResult{}, err
+	}
+	return s.Store.Sell(ctx, student, isin, quantity, price)
 }

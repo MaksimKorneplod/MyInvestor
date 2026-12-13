@@ -100,6 +100,8 @@ func main() {
 	trading := service.Trading{Catalog: instrumentCatalog, Quotes: quotesService, Store: tradeStore}
 	mux.Handle("POST /api/v1/student/trades/buy", handler.StudentAuth(studentStore, handler.Trade(trading.Buy)))
 
+	mux.Handle("POST /api/v1/student/trades/sell", handler.StudentAuth(studentStore, handler.Trade(trading.Sell)))
+
 	port := cfg.HTTPAddr
 	server := &http.Server{
 		Addr:              port,

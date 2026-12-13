@@ -32,6 +32,10 @@ func Trade(action func(context.Context, string, string, int64) (service.TradeRes
 			writeError(w, 404, "instrument_not_found", "Instrument not found.")
 		case errors.Is(err, service.ErrInsufficientBalance):
 			writeError(w, 409, "insufficient_balance", "Insufficient balance.")
+		case errors.Is(err, service.ErrInsufficientQuantity):
+			writeError(w, 409, "insufficient_quantity", "Insufficient position quantity.")
+		case errors.Is(err, service.ErrBalanceLimit):
+			writeError(w, 409, "balance_limit", "Virtual balance limit exceeded.")
 		case errors.Is(err, service.ErrPriceUnavailable), errors.Is(err, service.ErrSourceUnavailable):
 			writeError(w, 503, "market_unavailable", "Market price unavailable.")
 		default:
