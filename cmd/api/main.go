@@ -103,6 +103,9 @@ func main() {
 	mux.Handle("POST /api/v1/student/trades/buy", handler.WithTradeDeadline(tradeTimeout, handler.StudentAuth(studentStore, handler.Trade(trading.Buy))))
 	mux.Handle("POST /api/v1/student/trades/sell", handler.WithTradeDeadline(tradeTimeout, handler.StudentAuth(studentStore, handler.Trade(trading.Sell))))
 
+	portfolio := service.Portfolio{Store: tradeStore, Catalog: instrumentCatalog, Quotes: quotesService}
+	mux.Handle("GET /api/v1/student/portfolio", handler.StudentAuth(studentStore, handler.Portfolio(portfolio.Get)))
+
 	port := cfg.HTTPAddr
 	server := &http.Server{
 		Addr:              port,

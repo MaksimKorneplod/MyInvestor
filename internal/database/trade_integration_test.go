@@ -134,6 +134,7 @@ func TestTradeSettlementIsIndependentOfSplitting(t *testing.T) {
 		purchaseBalance int64
 	}{
 		{"split sales", "10.005", "10.01000000", []int64{2}, []int64{1, 1}, 97998},
+		{"split sales at a low price", "0.015", "0.02000000", []int64{2}, []int64{1, 1}, 99996},
 		{"split purchases", "10.004", "10.00000000", []int64{1, 1, 1}, []int64{3}, 97000},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
