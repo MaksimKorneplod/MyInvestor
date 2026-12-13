@@ -66,3 +66,35 @@ func (s StudentStore) CreateStudentSession(ctx context.Context, studentID, token
 	}
 	return tx.Commit(ctx)
 }
+
+func (s StudentStore) FindActiveStudentSession(ctx context.Context, tokenHash string) (string, error) {
+	var id string
+	err := s.Pool.QueryRow(ctx, `
+  SELECT s.student_id::text
+  FROM student_sessions AS session
+  JOIN student AS s USING (student_id)
+  WHERE session.token_hash = $1 AND session.expires_at > now()
+    AND NOT s.is_suspended
+    AND (now() AT TIME ZONE 'UTC')::date BETWEEN s.entry_date AND s.expiration_date
+ `, tokenHash).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", service.ErrSessionNotFound
+	}
+	return id, err
+}
+
+func (s StudentStore) RevokeSession(ctx context.Context, tokenHash string) error {
+	var revoked bool
+	err := s.Pool.QueryRow(ctx, `
+  WITH school_deleted AS (
+   DELETE FROM school_sessions WHERE token_hash = $1 AND expires_at > now() RETURNING 1
+  ), student_deleted AS (
+   DELETE FROM student_sessions WHERE token_hash = $1 AND expires_at > now() RETURNING 1
+  )
+  SELECT EXISTS (SELECT 1 FROM school_deleted) OR EXISTS (SELECT 1 FROM student_deleted)
+ `, tokenHash).Scan(&revoked)
+	if err == nil && !revoked {
+		return service.ErrSessionNotFound
+	}
+	return err
+}
