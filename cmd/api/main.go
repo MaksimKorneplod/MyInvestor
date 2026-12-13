@@ -96,6 +96,9 @@ func main() {
 	instrumentCatalog := service.NewCatalog(stockSource, instrumentCatalogTTL)
 	favorites := service.Favorites{Store: repository.FavoritesStore{Pool: dbPool}, Catalog: instrumentCatalog}
 	handler.MountFavorites(mux, studentStore, favorites)
+
+	home := service.Home{Catalog: instrumentCatalog, Quotes: quotesService, Favorites: favorites}
+	mux.HandleFunc("GET /api/v1/home", handler.Home(studentStore, home.Get))
 	mux.HandleFunc("GET /api/v1/instruments", handler.InstrumentsHandler(instrumentCatalog))
 
 	port := cfg.HTTPAddr

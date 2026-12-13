@@ -71,6 +71,43 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /api/v1/home:
+    get:
+      operationId: getHomeSnapshot
+      summary: Read the home screen's market data and optional student favorites
+      description: Returns up to 20 instruments from the catalog and TQBR quotes for those instruments and any saved tickers. Anonymous requests omit favorites. A failing source is listed in unavailable; catalog and quotes default to empty arrays, and unavailable favorites are omitted. An invalid student bearer token returns 401.
+      security:
+        - {}
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Snapshot with results from available sources.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [instruments, quotes, unavailable]
+                properties:
+                  instruments:
+                    type: array
+                    maxItems: 20
+                    items:
+                      $ref: '#/components/schemas/Instrument'
+                  quotes:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/QuoteDTO'
+                  favorites:
+                    type: array
+                    items: {type: string}
+                  unavailable:
+                    type: array
+                    items: {type: string, enum: [catalog, favorites, quotes]}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
   /api/v1/instruments:
     get:
       tags:
