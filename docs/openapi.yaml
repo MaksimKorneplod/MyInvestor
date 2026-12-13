@@ -773,6 +773,55 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /api/v1/student/trades/buy:
+    post:
+      operationId: buyInstrument
+      summary: Buy shares using the authenticated student's virtual balance
+      description: Trades TQBR shares at the latest available MOEX price. The total is rounded to kopecks, and each successful request places a separate trade.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [isin, quantity]
+              properties:
+                isin: {type: string, pattern: '^[A-Z]{2}[A-Z0-9]{9}[0-9]$'}
+                quantity: {type: integer, minimum: 1, maximum: 1000000}
+      responses:
+        '201':
+          description: Executed trade. Price is a decimal string in rubles.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [trade_id, isin, quantity, price, balance_minor]
+                properties:
+                  trade_id: {type: integer, format: int64}
+                  isin: {type: string}
+                  quantity: {type: integer}
+                  price: {type: string}
+                  balance_minor: {type: integer, format: int64}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Instrument not found.
+        '409':
+          description: Insufficient virtual balance.
+        '502':
+          description: Invalid market data response.
+        '503':
+          description: Market data unavailable.
+        '504':
+          description: Market data timeout.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
   /api/v1/logout:
     post:
       operationId: logout

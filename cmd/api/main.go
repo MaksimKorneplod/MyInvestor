@@ -96,6 +96,10 @@ func main() {
 	instrumentCatalog := service.NewCatalog(stockSource, instrumentCatalogTTL)
 	mux.HandleFunc("GET /api/v1/instruments", handler.InstrumentsHandler(instrumentCatalog))
 
+	tradeStore := repository.TradeStore{Pool: dbPool}
+	trading := service.Trading{Catalog: instrumentCatalog, Quotes: quotesService, Store: tradeStore}
+	mux.Handle("POST /api/v1/student/trades/buy", handler.StudentAuth(studentStore, handler.Trade(trading.Buy)))
+
 	port := cfg.HTTPAddr
 	server := &http.Server{
 		Addr:              port,
