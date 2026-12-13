@@ -22,6 +22,8 @@ import (
 
 const (
 	serverWriteTimeout = 15 * time.Second
+	// Reserve time to return the result after the trade deadline.
+	tradeTimeout = serverWriteTimeout - 5*time.Second
 	// Один предел на Listed и все страницы свечей. Он короче WriteTimeout,
 	// чтобы сервер успел отдать 503, а не оборвать соединение.
 	instrumentHistoryBudget = 10 * time.Second
@@ -97,6 +99,14 @@ func main() {
 	favorites := service.Favorites{Store: repository.FavoritesStore{Pool: dbPool}, Catalog: instrumentCatalog}
 	handler.MountFavorites(mux, studentStore, favorites)
 	mux.HandleFunc("GET /api/v1/instruments", handler.InstrumentsHandler(instrumentCatalog))
+
+	tradeStore := repository.TradeStore{Pool: dbPool}
+	trading := service.Trading{Catalog: instrumentCatalog, Quotes: quotesService, Store: tradeStore}
+	mux.Handle("POST /api/v1/student/trades/buy", handler.WithTradeDeadline(tradeTimeout, handler.StudentAuth(studentStore, handler.Trade(trading.Buy))))
+	mux.Handle("POST /api/v1/student/trades/sell", handler.WithTradeDeadline(tradeTimeout, handler.StudentAuth(studentStore, handler.Trade(trading.Sell))))
+
+	portfolio := service.Portfolio{Store: tradeStore, Catalog: instrumentCatalog, Quotes: quotesService}
+	mux.Handle("GET /api/v1/student/portfolio", handler.StudentAuth(studentStore, handler.Portfolio(portfolio.Get)))
 
 	port := cfg.HTTPAddr
 	server := &http.Server{

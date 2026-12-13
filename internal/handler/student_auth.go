@@ -67,6 +67,8 @@ func writeSessionError(w http.ResponseWriter, r *http.Request, err error) bool {
 	switch {
 	case err == nil:
 		return false
+	case errors.Is(r.Context().Err(), context.DeadlineExceeded):
+		writeError(w, http.StatusGatewayTimeout, "request_timeout", "Session lookup timed out.")
 	case errors.Is(err, service.ErrSessionNotFound):
 		w.Header().Set("WWW-Authenticate", "Bearer")
 		writeError(w, http.StatusUnauthorized, "unauthorized", "Valid bearer token required.")
