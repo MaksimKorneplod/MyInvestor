@@ -10,6 +10,67 @@ servers:
   - url: http://localhost:8080
     description: Local development
 paths:
+  /api/v1/student/favorites:
+    get:
+      operationId: listStudentFavorites
+      summary: List the authenticated student's saved tickers
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Saved tickers sorted by ticker.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tickers]
+                properties:
+                  tickers: {type: array, items: {type: string}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/student/favorites/{ticker}:
+    parameters:
+      - name: ticker
+        in: path
+        required: true
+        schema: {type: string, pattern: '^[A-Za-z0-9._-]{1,20}$'}
+    put:
+      operationId: addStudentFavorite
+      summary: Save a known ticker, idempotently
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Ticker saved or already present.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Ticker not in the catalog.
+        '503':
+          description: Catalog unavailable.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      operationId: deleteStudentFavorite
+      summary: Remove a ticker from the authenticated student's favorites
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Ticker removed.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Ticker absent from the student's favorites.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
   /api/v1/instruments:
     get:
       tags:
