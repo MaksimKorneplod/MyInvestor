@@ -98,3 +98,66 @@ func TestBuyIsAtomic(t *testing.T) {
 		t.Fatalf("balance=%d qty=%d avg=%s trades=%d err=%v", balance, quantity, average, trades, err)
 	}
 }
+
+func TestSellClosesPositionAndRejectsOversell(t *testing.T) {
+	ctx, pool, id := tradeFixture(t)
+	store := repository.TradeStore{Pool: pool}
+	const isin = "RU0009029540"
+	if _, err := store.Buy(ctx, id, isin, 2, "10"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Sell(ctx, id, isin, 3, "20"); !errors.Is(err, service.ErrInsufficientQuantity) {
+		t.Fatalf("oversell: %v", err)
+	}
+	for _, want := range []int64{100000, 102000} {
+		result, err := store.Sell(ctx, id, isin, 1, "20")
+		if err != nil || result.Balance != want {
+			t.Fatalf("sale: %+v %v", result, err)
+		}
+	}
+	var positions, trades int
+	err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM portfolio_position), (SELECT count(*) FROM trade_operation)`).Scan(&positions, &trades)
+	if err != nil || positions != 0 || trades != 3 {
+		t.Fatalf("positions=%d trades=%d err=%v", positions, trades, err)
+	}
+}
+
+func TestTradeSettlementIsIndependentOfSplitting(t *testing.T) {
+	ctx, pool, student := tradeFixture(t)
+	store := repository.TradeStore{Pool: pool}
+	const isin = "RU0009029540"
+	for _, tc := range []struct {
+		name            string
+		price           string
+		unitPrice       string
+		buy, sell       []int64
+		purchaseBalance int64
+	}{
+		{"split sales", "10.005", "10.01000000", []int64{2}, []int64{1, 1}, 97998},
+		{"split purchases", "10.004", "10.00000000", []int64{1, 1, 1}, []int64{3}, 97000},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var result service.TradeResult
+			for _, quantity := range tc.buy {
+				trade, err := store.Buy(ctx, student, isin, quantity, tc.price)
+				if err != nil || trade.Price != tc.unitPrice {
+					t.Fatalf("buy: %+v error=%v", trade, err)
+				}
+				result = trade
+			}
+			if result.Balance != tc.purchaseBalance {
+				t.Fatalf("balance after buying: %d", result.Balance)
+			}
+			for _, quantity := range tc.sell {
+				trade, err := store.Sell(ctx, student, isin, quantity, tc.price)
+				if err != nil || trade.Price != tc.unitPrice {
+					t.Fatalf("sell: %+v error=%v", trade, err)
+				}
+				result = trade
+			}
+			if result.Balance != 100000 {
+				t.Fatalf("balance after round trip: %d", result.Balance)
+			}
+		})
+	}
+}
