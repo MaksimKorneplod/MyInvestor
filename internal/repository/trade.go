@@ -1,0 +1,59 @@
+package repository
+
+import (
+	"context"
+	"errors"
+
+	"github.com/MaksimKorneplod/MyInvestor/internal/service"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type TradeStore struct{ Pool *pgxpool.Pool }
+
+func (s TradeStore) Buy(ctx context.Context, student, isin string, quantity int64, price string) (service.TradeResult, error) {
+	var result service.TradeResult
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return result, err
+	}
+	defer tx.Rollback(ctx)
+
+	// Updating the balance first serializes trades on the same account.
+	err = tx.QueryRow(ctx, `
+  UPDATE student_info
+  SET balance = (balance - round($2::text::numeric * $3::bigint * 100))::bigint
+  WHERE student_id = $1 AND balance >= round($2::text::numeric * $3::bigint * 100)
+    AND round($2::text::numeric * $3::bigint * 100) >= 1
+  RETURNING balance
+ `, student, price, quantity).Scan(&result.Balance)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return result, service.ErrInsufficientBalance
+	}
+	if err != nil {
+		return result, err
+	}
+	if _, err = tx.Exec(ctx, `INSERT INTO trading_instrument(isin) VALUES ($1) ON CONFLICT DO NOTHING`, isin); err != nil {
+		return result, err
+	}
+	if _, err = tx.Exec(ctx, `
+  INSERT INTO portfolio_position(student_id,instrument_isin,quantity,average_price) VALUES ($1,$2,$3,$4::text::numeric)
+  ON CONFLICT (student_id,instrument_isin) DO UPDATE SET
+   average_price = (portfolio_position.average_price * portfolio_position.quantity + EXCLUDED.average_price * EXCLUDED.quantity)
+      / (portfolio_position.quantity::numeric + EXCLUDED.quantity),
+   quantity = portfolio_position.quantity + EXCLUDED.quantity
+ `, student, isin, quantity, price); err != nil {
+		return result, err
+	}
+	if err = recordTrade(ctx, tx, &result, student, isin, "buy", quantity, price); err != nil {
+		return result, err
+	}
+	return result, tx.Commit(ctx)
+}
+
+func recordTrade(ctx context.Context, tx pgx.Tx, result *service.TradeResult, student, isin, side string, quantity int64, price string) error {
+	return tx.QueryRow(ctx, `
+  INSERT INTO trade_operation(student_id,instrument_isin,side,quantity,price) VALUES ($1,$2,$3,$4,$5::text::numeric)
+  RETURNING trade_id,instrument_isin,quantity,price::text
+ `, student, isin, side, quantity, price).Scan(&result.TradeID, &result.ISIN, &result.Quantity, &result.Price)
+}
