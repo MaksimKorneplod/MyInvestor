@@ -871,6 +871,140 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /api/v1/student/trades/buy:
+    post:
+      operationId: buyInstrument
+      summary: Buy shares using the authenticated student's virtual balance
+      description: Trades TQBR shares at the latest available MOEX price. The unit price is rounded to the nearest kopeck before multiplying by quantity. Each successful request places a separate trade.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [isin, quantity]
+              properties:
+                isin: {type: string, pattern: '^[A-Z]{2}[A-Z0-9]{9}[0-9]$'}
+                quantity: {type: integer, minimum: 1, maximum: 1000000}
+      responses:
+        '201':
+          description: Executed trade. The settled unit price is a decimal string in rubles.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [trade_id, isin, quantity, price, balance_minor]
+                properties:
+                  trade_id: {type: integer, format: int64}
+                  isin: {type: string}
+                  quantity: {type: integer}
+                  price: {type: string}
+                  balance_minor: {type: integer, format: int64}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Instrument not found.
+        '409':
+          description: Insufficient virtual balance.
+        '502':
+          description: Invalid market data response.
+        '503':
+          description: Market data unavailable.
+        '504':
+          description: The overall trade deadline or the market data timeout was exceeded.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/student/trades/sell:
+    post:
+      operationId: sellInstrument
+      summary: Sell shares from the authenticated student's virtual portfolio
+      description: Trades TQBR shares at the latest available MOEX price. The unit price is rounded to the nearest kopeck before multiplying by quantity. Each successful request places a separate trade.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [isin, quantity]
+              properties:
+                isin: {type: string, pattern: '^[A-Z]{2}[A-Z0-9]{9}[0-9]$'}
+                quantity: {type: integer, minimum: 1, maximum: 1000000}
+      responses:
+        '201':
+          description: Executed trade. The settled unit price is a decimal string in rubles.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [trade_id, isin, quantity, price, balance_minor]
+                properties:
+                  trade_id: {type: integer, format: int64}
+                  isin: {type: string}
+                  quantity: {type: integer}
+                  price: {type: string}
+                  balance_minor: {type: integer, format: int64}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Instrument not found.
+        '409':
+          description: Insufficient position quantity or balance limit exceeded.
+        '502':
+          description: Invalid market data response.
+        '503':
+          description: Market data unavailable.
+        '504':
+          description: The overall trade deadline or the market data timeout was exceeded.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/student/portfolio:
+    get:
+      operationId: getStudentPortfolio
+      summary: Read the authenticated student's portfolio and its estimated value
+      description: Cash is in kopecks. Prices, market values, and unrealized profit or loss are decimal strings in rubles. An unavailable quote gives null current price, value, profit/loss and total; cash and holdings are still returned.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Portfolio snapshot and market valuation.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [balance_minor, positions, total_value]
+                properties:
+                  balance_minor: {type: integer, format: int64}
+                  total_value: {type: string, nullable: true}
+                  positions:
+                    type: array
+                    items:
+                      type: object
+                      required: [isin, ticker, quantity, average_price, current_price, value, profit_loss]
+                      properties:
+                        isin: {type: string}
+                        ticker: {type: string, nullable: true}
+                        quantity: {type: integer, format: int64}
+                        average_price: {type: string}
+                        current_price: {type: string, nullable: true}
+                        value: {type: string, nullable: true}
+                        profit_loss: {type: string, nullable: true}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
   /api/v1/logout:
     post:
       operationId: logout

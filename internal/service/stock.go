@@ -232,3 +232,16 @@ func sortInstruments(items []Instrument) []Instrument {
 	})
 	return sorted
 }
+
+// InstrumentsByISIN returns a snapshot keyed by the identifier stored in the portfolio.
+func (c *Catalog) InstrumentsByISIN(ctx context.Context) (map[string]Instrument, error) {
+	items, err := c.listStocks(ctx)
+	if err != nil {
+		return nil, err
+	}
+	byISIN := make(map[string]Instrument, len(items))
+	for _, item := range items {
+		byISIN[item.ID] = item
+	}
+	return byISIN, nil
+}
