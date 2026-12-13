@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { ApiError, schoolStudent, schoolStudentReport, schoolStudents, updateSchoolStudentAccess } from './api'
+import { useEffect, useRef, useState } from 'react'
+import { ApiError, createSchoolStudent, schoolStudent, schoolStudentReport, schoolStudents, updateSchoolStudentAccess } from './api'
 import { Icon } from './icons'
 
 const PAGE_SIZE = 25
@@ -40,6 +40,8 @@ export default function SchoolDashboard({ token, compactRows = false }) {
   const [items, setItems] = useState([])
   const [total, setTotal] = useState(0)
   const [offset, setOffset] = useState(0)
+  const [listVersion, setListVersion] = useState(0)
+  const [showRegistration, setShowRegistration] = useState(false)
   const [queryInput, setQueryInput] = useState('')
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState('')
@@ -71,7 +73,7 @@ export default function SchoolDashboard({ token, compactRows = false }) {
       .catch(error => { if (active) setListError(errorText(error)) })
       .finally(() => { if (active) setLoadingList(false) })
     return () => { active = false }
-  }, [token, query, offset])
+  }, [token, query, offset, listVersion])
 
   useEffect(() => {
     if (!selectedId) {
@@ -171,12 +173,22 @@ export default function SchoolDashboard({ token, compactRows = false }) {
       <div className="pagehead enter">
         <h1>Ученики</h1>
         <div className="right">
+          <button type="button" className="btn btn-brand btn-sm" aria-expanded={showRegistration} onClick={() => setShowRegistration(true)}>
+            <Icon name="plus" /> Добавить ученика
+          </button>
           <button className="btn btn-ghost btn-sm" onClick={exportReport} disabled={exporting}>
             <Icon name="download" /> {exporting ? 'Готовим отчёт…' : 'Экспорт CSV'}
           </button>
         </div>
         <span className="sub">Список учеников, портфели и управление сроком доступа</span>
       </div>
+      {showRegistration && <StudentRegistration token={token} onClose={() => setShowRegistration(false)} onCreated={student => {
+        setQueryInput(student.login)
+        setQuery(student.login)
+        setOffset(0)
+        setSelectedId(student.studentId)
+        setListVersion(value => value + 1)
+      }} />}
       {exportError && <div className="school-alert" role="alert">{exportError}</div>}
       <section className="school-layout">
         <div className={`card school-roster enter${compactRows ? ' compact-rows' : ''}`}>
@@ -272,4 +284,74 @@ export default function SchoolDashboard({ token, compactRows = false }) {
       </section>
     </>
   )
+}
+
+function StudentRegistration({ token, onClose, onCreated }) {
+  const minimumDate = new Date().toISOString().slice(0, 10)
+  const [details, setDetails] = useState({ login: '', email: '', expirationDate: '' })
+  const [created, setCreated] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [copyMessage, setCopyMessage] = useState('')
+  const lock = useRef(false)
+  const update = (key, value) => setDetails(current => ({ ...current, [key]: value }))
+
+  async function submit(event) {
+    event.preventDefault()
+    if (lock.current) return
+    const login = details.login.trim()
+    const email = details.email.trim()
+    if (!login || !email || !details.expirationDate) {
+      setError('Заполните логин, почту и срок доступа.')
+      return
+    }
+    lock.current = true
+    setSaving(true)
+    setError('')
+    try {
+      const result = await createSchoolStudent({ ...details, login, email }, token)
+      setCreated(result)
+      onCreated(result)
+    } catch (err) {
+      setError(err.status === 409
+        ? 'Этот логин или email уже используется.'
+        : !err.status || err.status >= 500
+          ? 'Сервер не подтвердил создание. Проверьте список учеников перед повтором.'
+          : errorText(err))
+    } finally {
+      lock.current = false
+      setSaving(false)
+    }
+  }
+
+  async function copyPassword() {
+    try {
+      await navigator.clipboard.writeText(created.initialPassword)
+      setCopyMessage('Пароль скопирован.')
+    } catch {
+      setCopyMessage('Не удалось скопировать автоматически. Выделите пароль вручную.')
+    }
+  }
+
+  return <section className="card enter school-registration" aria-labelledby="student-registration-title">
+    <div className="sechead"><h2 id="student-registration-title">{created ? 'Ученик добавлен' : 'Новый ученик'}</h2></div>
+    {created ? <>
+      <p>Передайте ученику почту и начальный пароль через приватный канал. После закрытия пароль больше не отображается.</p>
+      <p>Почта для входа: <b>{created.email}</b></p>
+      <label htmlFor="studentInitialPassword">Начальный пароль</label>
+      <div className="minput"><input id="studentInitialPassword" readOnly autoComplete="off" spellCheck={false} value={created.initialPassword} onFocus={event => event.currentTarget.select()} /></div>
+      <div className="mactions"><button className="btn btn-ghost" type="button" onClick={copyPassword}>Скопировать пароль</button>
+        <button className="btn btn-brand" type="button" onClick={onClose}>Готово</button></div>
+      {copyMessage && <p role="status">{copyMessage}</p>}
+    </> : <form onSubmit={submit}>
+      <div className="school-registration-fields">
+        <label>Логин<span className="minput"><input required maxLength={50} autoComplete="off" value={details.login} onChange={event => update('login', event.target.value)} /></span></label>
+        <label>Почта<span className="minput"><input required type="email" maxLength={254} autoComplete="off" value={details.email} onChange={event => update('email', event.target.value)} /></span></label>
+        <label>Доступ до включительно<span className="minput"><input required type="date" min={minimumDate} value={details.expirationDate} onChange={event => update('expirationDate', event.target.value)} /></span></label>
+      </div>
+      {error && <p className="school-alert" role="alert">{error}</p>}
+      <div className="mactions"><button className="btn btn-ghost" type="button" disabled={saving} onClick={onClose}>Закрыть</button>
+        <button className="btn btn-brand" type="submit" disabled={saving}>{saving ? 'Создаём…' : 'Создать ученика'}</button></div>
+    </form>}
+  </section>
 }

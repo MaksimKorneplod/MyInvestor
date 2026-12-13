@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { assetSeries, Donut, LineChart, portfolioSeries, Spark } from './charts'
 import { Bull, Icon, Mark } from './icons'
-import { FEE, TRADERS, allocOf, chgOf, dayPL, fmt0, fmt2, fmtMoney, fmtPct, investedVal, levelOf, myRet, totalVal, unrealPL } from './mock'
-import { findAsset, useStudio } from './studio'
+import { TRADERS, fmtMoney, fmtPct, levelOf } from './mock'
+import { money, percent } from './format'
+import { lessonAvailable, useStudio } from './studio'
 import { ApiError, news } from './api'
 
 const tiny = { width: 12, height: 12 }
@@ -78,67 +78,61 @@ export function NewsFeed() {
   )
 }
 
-function moneySigned(value, compact) {
-  return `${value >= 0 ? '+' : '−'}${fmt2(Math.abs(value)).replace(' ₽', '')}`
-}
-
 export function Home() {
-  const { model, actions } = useStudio()
-  const account = model.account
-  const d = dayPL(account)
-  const base = totalVal(account) - d
-  const pct = base ? d / base * 100 : 0
-  const up = d >= 0
-  const chart = portfolioSeries(account)
+  const { model, actions, student } = useStudio()
+  const { account } = model
+  const { portfolio, home, favorites, savingFavorite, errors } = student
+  const byTicker = new Map((home?.instruments || []).map(item => [item.ticker, item]))
+  const quotes = new Map((home?.quotes || []).map(item => [item.ticker, item]))
+  const available = portfolio ? portfolio.balance_minor / 100 : null
+  const invested = portfolio?.total_value == null ? null : Number(portfolio.total_value) - available
   const news = account.news
   const done = account.lessons.length
-  const [drag, setDrag] = useState(null)
-  const [over, setOver] = useState(null)
+  const display = value => value == null ? '—' : fmtMoney(Number(value), account.settings.compact)
+  function cards(tickers, favorite = false) {
+    return tickers.map(ticker => {
+      const instrument = byTicker.get(ticker)
+      const quote = quotes.get(ticker)
+      const change = percent(quote?.changePercent)
+      const name = instrument?.name || ticker
+      return <div key={ticker} className="favcard enter">
+        <div className="fhead"><Mark asset={{ t: ticker, n: name, bg: '#3B2A36', logo: 'letter' }} />
+          <div><button className="link" onClick={() => actions.openTicker(ticker, name, instrument?.id)}>{name}</button><div className="ftick">{ticker} · MOEX</div></div>
+          {favorite && <div className="fctrl"><button className="icobtn star on" type="button" disabled={savingFavorite} aria-label={`Убрать ${ticker} из избранного`} onClick={() => student.toggleFavorite(ticker)}><Icon name="star" /></button></div>}
+        </div>
+        <div className="fprice">{money(quote?.last)}</div>
+        {change && <div className={`fchange ${change.n >= 0 ? 'up' : 'down'}`}>{change.text}</div>}
+      </div>
+    })
+  }
   return (
     <div className="home-dashboard">
       <div className="pagehead enter"><h1>Главная</h1><div className="right">
-        <button className="btn btn-ghost btn-sm" onClick={() => actions.tick()}><Icon name="trend" /> Обновить котировки</button>
-        <button className="btn btn-brand btn-sm" onClick={() => actions.openTopup()}><Icon name="plus" /> Пополнить</button>
-      </div>
-      <span className="sub">Учебный портфель, избранные инструменты и свежие новости рынка.</span></div>
+        <button className="btn btn-ghost btn-sm" onClick={actions.tick}><Icon name="trend" /> Обновить данные</button>
+      </div><span className="sub">Учебный портфель, избранные инструменты и свежие новости рынка.</span></div>
+      {errors.portfolio && <p className="aerr" role="alert">Не удалось обновить портфель. {errors.portfolio}</p>}
       <div className="balance home-balance enter" style={{ '--d': '.05s' }}>
         <div className="bleft"><div className="lbl"><span className="live" />Ваш инвестиционный счёт</div>
-          <div className="bnum js-total">{fmtMoney(totalVal(account), account.settings.compact)}</div>
-          <div className={`bchange ${up ? '' : 'neg'}`}><Icon name={up ? 'up' : 'down'} /><span>{moneySigned(d)}</span><span style={{ opacity: .6 }}>•</span><span>{fmtPct(pct)} за день</span></div>
+          <div className="bnum js-total">{display(portfolio?.total_value)}</div>
+          {portfolio && portfolio.total_value == null && <small>Часть котировок недоступна</small>}
         </div>
         <div className="bright">
-          <div className="brow"><Icon name="coins" /><div><div className="t">Свободные средства</div><div className="v">{fmtMoney(account.cash, account.settings.compact)}</div></div></div>
-          <div className="brow"><Icon name="trend" /><div><div className="t">В инвестициях</div><div className="v">{fmtMoney(investedVal(account), account.settings.compact)}</div></div></div>
+          <div className="brow"><Icon name="coins" /><div><div className="t">Свободные средства</div><div className="v">{display(available)}</div></div></div>
+          <div className="brow"><Icon name="trend" /><div><div className="t">В инвестициях</div><div className="v">{display(invested)}</div></div></div>
         </div>
       </div>
-      <div className="sechead enter" style={{ '--d': '.1s' }}><h2>Избранные инструменты</h2><span className="hint">перетащите карточки для порядка</span>
-        <button className="link" onClick={() => actions.market()}>Все активы <Icon name="arrR" /></button></div>
-      <div className="favgrid" id="favGrid">
-        {account.favs.length ? account.favs.map((ticker, i) => {
-          const asset = findAsset(model, ticker)
-          if (!asset) return null
-          const change = chgOf(asset)
-          return (
-            <div key={ticker} className={`favcard enter${drag === ticker ? ' dragging' : ''}${over === ticker ? ' dragover' : ''}`} style={{ '--d': `${i * .06}s` }} draggable role="button" tabIndex={0}
-              onClick={() => actions.openAsset(ticker)}
-              onKeyDown={e => { if (e.key === 'Enter') actions.openAsset(ticker) }}
-              onDragStart={() => setDrag(ticker)} onDragEnd={() => { setDrag(null); setOver(null) }}
-              onDragOver={e => { e.preventDefault(); setOver(ticker) }}
-              onDrop={e => { e.preventDefault(); actions.reorderFav(drag, ticker); setDrag(null); setOver(null) }}>
-              <div className="fhead"><Mark asset={asset} /><div><div className="fname">{asset.n}</div><div className="ftick">{ticker} · {asset.sec === 'fin' && asset.live ? 'MOEX' : sectorName(model, asset)}</div></div>
-                <div className="fctrl">
-                  <button className="icobtn fmove" aria-label="Переместить влево" onClick={e => { e.stopPropagation(); actions.favMove(ticker, -1) }}><Icon name="arrL" /></button>
-                  <button className="icobtn fmove" aria-label="Переместить вправо" onClick={e => { e.stopPropagation(); actions.favMove(ticker, 1) }}><Icon name="arrR" /></button>
-                  <span className="icobtn grip" title="Перетащите для порядка"><Icon name="grip" /></span>
-                  <button className="icobtn star on" aria-label={`Убрать ${ticker} из избранного`} onClick={e => { e.stopPropagation(); actions.favToggle(ticker) }}><Icon name="star" /></button>
-                </div></div>
-              <div className="fprice">{fmt2(asset.p)}</div>
-              <div className={`fchange ${change >= 0 ? 'up' : 'down'}`}><Icon name={change >= 0 ? 'up' : 'down'} style={tiny} /><span>{fmtPct(change)}</span></div>
-              <Spark asset={asset} tickSeed={account.tickSeed} />
-            </div>
-          )
-        }) : <div className="favempty enter"><Icon name="star" /><b>Пока пусто</b><p>Добавьте инструменты — и следите за котировками прямо здесь, без лишних экранов.</p><button className="btn btn-brand btn-sm" onClick={() => actions.market()}>Открыть все активы</button></div>}
+      <div className="sechead enter"><h2>Избранные инструменты</h2><button className="link" onClick={actions.openMarket}>Все активы <Icon name="arrR" /></button></div>
+      {errors.home && <p className="aerr" role="alert">Не удалось обновить данные главной. {errors.home}</p>}
+      {errors.favorites && <p className="aerr" role="alert">{errors.favorites}</p>}
+      <div className="favgrid">
+        {favorites == null ? <p className="dim">{errors.home ? 'Избранное недоступно.' : 'Загружаем избранное…'}</p>
+          : favorites.length ? cards(favorites, true)
+          : <div className="favempty enter"><Icon name="star" /><b>Пока пусто</b><p>Откройте карточку акции и нажмите на звезду.</p><button className="btn btn-brand btn-sm" onClick={actions.openMarket}>Открыть рынок</button></div>}
       </div>
+      <div className="sechead enter"><h2>Инструменты MOEX</h2><button className="link" onClick={actions.openMarket}>К каталогу <Icon name="arrR" /></button></div>
+      {home?.unavailable.includes('catalog') && <p className="dim">Каталог временно недоступен.</p>}
+      {home?.unavailable.includes('quotes') && <p className="dim">Котировки временно недоступны.</p>}
+      <div className="favgrid">{cards((home?.instruments || []).slice(0, 4).map(item => item.ticker))}</div>
       <div className="sechead enter" style={{ '--d': '.14s' }}><h2>Новости рынка</h2><button className="link" onClick={() => actions.openNewsList()}>Все новости <Icon name="arrR" /></button></div>
       {news[0] && (
         <div className="newsrow enter" style={{ '--d': '.16s' }}>
@@ -163,13 +157,7 @@ export function Home() {
       <div className="bottomrow enter" style={{ '--d': '.2s' }}>
         <div className="card pcard">
           <div className="sechead" style={{ marginBottom: 12 }}><h2 style={{ fontSize: 17 }}>Ваш портфель</h2><button className="link" onClick={() => actions.nav('portfolio')}>Все детали <Icon name="arrR" /></button></div>
-          <div className="pbody">
-            <Donut state={account} />
-            <div className="chartblock">
-              <PeriodTabs />
-              <LineChart vals={chart.vals} labels={chart.labels} />
-            </div>
-          </div>
+          <p className="dim">{portfolio ? `Открытых позиций: ${portfolio.positions.length}` : 'Баланс и позиции появятся после загрузки.'}</p>
         </div>
         <div className="card">
           <div className="lhead"><Icon name="book" /><h2>Обучающие материалы</h2></div>
@@ -184,167 +172,63 @@ export function Home() {
   )
 }
 
-function sectorName(model, asset) {
-  return model.sectors?.[asset.sec]?.n || ({ tech: 'Технологии', fin: 'Финансы', cons: 'Потребительский', ener: 'Энергетика' }[asset.sec] || asset.sec)
-}
-
-export function PeriodTabs() {
-  const { model, actions } = useStudio()
-  const chart = portfolioSeries(model.account)
-  return (
-    <div className="ctabs">
-      {['1Д', '1Н', '1М', '3М', '1Г'].map(period => <button key={period} className={model.account.period === period ? 'on' : ''} onClick={() => actions.setPeriod(period)}>{period}</button>)}
-      <span className={`cpchange ${chart.pct >= 0 ? 'up' : 'down'}`}>{fmtPct(chart.pct)}</span>
-    </div>
-  )
-}
-
 export function Portfolio() {
-  const { model, actions } = useStudio()
-  const account = model.account
-  const tab = account.ptab
-  const inv = investedVal(account)
-  const upl = unrealPL(account)
-  const d = dayPL(account)
-  return (
-    <>
-      <div className="pagehead enter"><h1>Портфель</h1><div className="right">
-        <button className="btn btn-ghost btn-sm" onClick={() => actions.exportCSV()}><Icon name="download" /> История CSV</button>
-        <button className="btn btn-brand btn-sm" onClick={() => actions.openTopup()}><Icon name="plus" /> Пополнить</button>
-      </div>
-      <span className="sub">Позиции, структура и история операций · комиссия симулятора 0,1%</span></div>
-      <div className="statgrid enter" style={{ '--d': '.05s' }}>
-        <div className="stat"><div className="t">Стоимость счёта</div><b>{fmtMoney(totalVal(account), account.settings.compact)}</b><small className={myRet(account) >= 0 ? 'up' : 'down'}>{fmtPct(myRet(account))} с начала</small></div>
-        <div className="stat"><div className="t">Инвестировано</div><b>{fmtMoney(inv, account.settings.compact)}</b><small style={{ color: 'var(--dim)' }}>{Object.keys(account.holdings).length} позиций</small></div>
-        <div className="stat"><div className="t">Нереализованный P/L</div><b className={upl >= 0 ? 'up' : 'down'}>{moneySigned(upl)}</b><small style={{ color: 'var(--dim)' }}>к средней цене</small></div>
-        <div className="stat"><div className="t">P/L за день</div><b className={d >= 0 ? 'up' : 'down'}>{moneySigned(d)}</b><small style={{ color: 'var(--dim)' }}>свободно {fmt0(account.cash)}</small></div>
-      </div>
-      <div className="tabs enter" style={{ '--d': '.08s' }}>
-        <button className={tab === 'hold' ? 'on' : ''} onClick={() => actions.setPageTab('hold')}>Мои активы</button>
-        <button onClick={() => actions.openMarket()}>Рынок</button>
-        <button className={tab === 'hist' ? 'on' : ''} onClick={() => actions.setPageTab('hist')}>История · {account.tx.length}</button>
-      </div>
-      {tab === 'hold' && <Holdings />}
-      {tab === 'hist' && <History />}
-    </>
-  )
-}
-
-function Holdings() {
-  const { model, actions } = useStudio()
-  const account = model.account
-  const chart = portfolioSeries(account)
-  const parts = allocOf(account)
-  const sorted = Object.entries(account.holdings).sort((a, b) => {
-    const left = findAsset(model, a[0])
-    const right = findAsset(model, b[0])
-    if (model.hsort === 'name') return left.n.localeCompare(right.n, 'ru') * model.hdir
-    if (model.hsort === 'day') return (chgOf(left) - chgOf(right)) * model.hdir
-    return (a[1].qty * left.p - b[1].qty * right.p) * model.hdir
-  })
-  const arrow = key => model.hsort === key ? <span className="arr">{model.hdir > 0 ? '▲' : '▼'}</span> : null
-  return (
-    <>
-      <div className="allocgrid enter" style={{ '--d': '.1s' }}>
-        <div className="card" style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' }}><Donut state={account} /></div>
-        <div className="card"><div className="sechead" style={{ marginBottom: 14 }}><h2 style={{ fontSize: 16 }}>Доли секторов</h2><span className="hint">лимит подсказки: сектор ≤ 45%</span></div>
-          {parts.length ? parts.map(part => <div className="sectorbar" key={part.k}><div className="t"><b>{part.n}{part.pct > 45 ? <span className="down" style={{ fontSize: 11 }}> · перекос</span> : ''}</b><span>{fmt0(part.v)} · {Math.round(part.pct)}%</span></div><div className="bar"><i style={{ width: `${part.pct}%`, background: part.c }} /></div></div>) : <p style={{ color: 'var(--dim)', fontSize: 13 }}>Купите активы, чтобы увидеть структуру.</p>}
-          <div className="chartblock" style={{ marginTop: 14 }}><PeriodTabs /><LineChart vals={chart.vals} labels={chart.labels} height={130} /></div>
-        </div>
-      </div>
-      <div className="card tablecard enter" style={{ '--d': '.14s' }}>
-        {model.hsel.length > 0 && <div className="bulkbar"><b>Выбрано: {model.hsel.length}</b><span className="sp" /><button className="btn btn-down btn-sm" onClick={() => actions.bulkSell()}><Icon name="down" /> Продать выбранное</button><button className="btn btn-ghost btn-sm" onClick={() => actions.clearHsel()}>Снять выделение</button></div>}
-        <div className="tscroll"><table><thead><tr>
-          <th style={{ width: 36 }}><input type="checkbox" className="ck" aria-label="Выбрать все позиции" checked={sorted.length > 0 && model.hsel.length === sorted.length} onChange={e => actions.toggleHall(e.target.checked)} /></th>
-          <th className="sortable" onClick={() => actions.hsort('name')}>Актив{arrow('name')}</th>
-          <th>Кол-во</th><th>Ср. цена</th><th>Цена</th>
-          <th className="sortable" onClick={() => actions.hsort('value')}>Стоимость{arrow('value')}</th>
-          <th>P/L</th><th className="sortable" onClick={() => actions.hsort('day')}>День{arrow('day')}</th><th />
-        </tr></thead><tbody>
-          {sorted.length ? sorted.map(([ticker, held]) => {
-            const asset = findAsset(model, ticker)
-            if (!asset) return null
-            const value = held.qty * asset.p
-            const pl = (asset.p - held.avg) * held.qty
-            const change = chgOf(asset)
-            return <tr key={ticker} className={model.hsel.includes(ticker) ? 'selected' : ''} onClick={() => actions.openAsset(ticker)}>
-              <td onClick={e => e.stopPropagation()}><input type="checkbox" className="ck" checked={model.hsel.includes(ticker)} aria-label={`Выбрать позицию ${ticker}`} onChange={e => actions.toggleHsel(ticker, e.target.checked)} /></td>
-              <td><div className="tasset"><Mark asset={asset} /><div><div className="n">{asset.n}</div><div className="t">{ticker}</div></div></div></td>
-              <td className="num">{held.qty}</td><td className="num" style={{ color: 'var(--muted)' }}>{fmt2(held.avg)}</td><td className="num">{fmt2(asset.p)}</td>
-              <td className="num">{fmt2(value)}</td><td className={`num ${pl >= 0 ? 'up' : 'down'}`}>{moneySigned(pl)}</td>
-              <td className={`num ${change >= 0 ? 'up' : 'down'}`}>{fmtPct(change)}</td>
-              <td onClick={e => e.stopPropagation()} style={{ whiteSpace: 'nowrap' }}><button className="btn btn-up btn-sm" onClick={() => actions.openTrade(ticker, 'buy')}>Купить</button> <button className="btn btn-down btn-sm" onClick={() => actions.openTrade(ticker, 'sell')}>Продать</button></td>
-            </tr>
-          }) : <tr><td colSpan={9}><div className="emptybox"><Icon name="case" /><b>Позиций пока нет</b><p>Купите первый актив на вкладке «Рынок» — портфель, донат и рейтинг обновятся сразу.</p><button className="btn btn-brand btn-sm" onClick={() => actions.openMarket()}>Перейти к рынку</button></div></td></tr>}
-        </tbody></table></div>
-      </div>
-    </>
-  )
-}
-
-function History() {
-  const { model, actions } = useStudio()
-  const filter = model.account.hist.f
-  const list = [...model.account.tx].reverse().filter(row => filter === 'all' || row.type === filter)
-  return (
-    <>
-      <div className="toolbar enter" style={{ '--d': '.1s' }}>
-        {[['all', 'Все'], ['buy', 'Покупки'], ['sell', 'Продажи'], ['top', 'Пополнения']].map(([key, name]) => <button key={key} className={`chip ${filter === key ? 'on' : ''}`} onClick={() => actions.setHist(key)}>{name}</button>)}
-        <button className="chip" style={{ marginLeft: 'auto' }} onClick={() => actions.exportCSV()}><Icon name="download" /> Экспорт CSV</button>
-      </div>
-      <div className="card enter" style={{ '--d': '.12s', padding: 0, overflow: 'hidden' }}>
-        {list.length ? list.map(row => {
-          const meta = row.type === 'top'
-            ? { icon: 'coins', color: 'var(--info)', bg: 'rgba(79,141,247,.14)', name: 'Пополнение счёта', value: '+' + fmt2(row.amt), note: 'зачислено' }
-            : row.type === 'buy'
-              ? { icon: 'up', color: 'var(--up)', bg: 'rgba(46,204,113,.13)', name: `Покупка ${row.t} × ${row.qty}`, value: '−' + fmt2(row.amt), note: 'списано' }
-              : { icon: 'down', color: 'var(--down)', bg: 'rgba(255,107,107,.12)', name: `Продажа ${row.t} × ${row.qty}`, value: '+' + fmt2(row.amt), note: 'зачислено' }
-          const when = new Date(row.d).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-          return <div className="txrow" key={row.id}><span className="ti" style={{ background: meta.bg, color: meta.color }}><Icon name={meta.icon} /></span>
-            <div><div className="tn">{meta.name}</div><div className="td">{when}{row.price ? ` · цена ${fmt2(row.price)} · комиссия 0,1%` : ''}</div></div>
-            <div className="tv"><b style={{ color: meta.color }}>{meta.value}</b><small>{meta.note}</small></div></div>
-        }) : <div className="emptybox"><Icon name="clock" /><b>Операций пока нет</b><p>Пополните счёт или совершите сделку — история появится здесь.</p></div>}
-      </div>
-    </>
-  )
+  const { actions, student } = useStudio()
+  const { portfolio, errors } = student
+  const cash = portfolio ? portfolio.balance_minor / 100 : null
+  const total = portfolio?.total_value
+  const positions = portfolio?.positions || []
+  const pl = portfolio && positions.every(position => position.profit_loss != null)
+    ? positions.reduce((sum, position) => sum + Number(position.profit_loss), 0) : null
+  return <>
+    <div className="pagehead enter"><h1>Портфель</h1><div className="right">
+      <button className="btn btn-ghost btn-sm" onClick={actions.tick}><Icon name="trend" /> Обновить данные</button>
+      <button className="btn btn-brand btn-sm" onClick={actions.openMarket}>Открыть рынок <Icon name="arrR" /></button>
+    </div><span className="sub">Позиции и оценка по котировкам MOEX</span></div>
+    {errors.portfolio && <p className="aerr" role="alert">Не удалось обновить портфель. {errors.portfolio}</p>}
+    <div className="statgrid enter">
+      <div className="stat"><div className="t">Стоимость счёта</div><b>{money(total)}</b></div>
+      <div className="stat"><div className="t">Свободные средства</div><b>{money(cash)}</b></div>
+      <div className="stat"><div className="t">В инвестициях</div><b>{money(total == null ? null : Number(total) - cash)}</b></div>
+      <div className="stat"><div className="t">Нереализованный результат</div><b className={pl == null ? '' : pl >= 0 ? 'up' : 'down'}>{money(pl)}</b></div>
+    </div>
+    {portfolio && total == null && <p className="dim">Часть котировок недоступна, поэтому итоговая оценка временно скрыта.</p>}
+    {!portfolio && !errors.portfolio ? <p className="dim" role="status">Загружаем портфель…</p> : portfolio && (
+      positions.length ? <div className="card tablecard enter"><div className="tscroll"><table>
+        <thead><tr><th>Актив</th><th>Количество</th><th>Средняя цена</th><th>Текущая цена</th><th>Стоимость</th><th>Прибыль/убыток</th></tr></thead>
+        <tbody>{positions.map(position => <tr key={position.isin}>
+          <td>{position.ticker ? <button className="link" onClick={() => actions.openTicker(position.ticker, '', position.isin)}>{position.ticker}</button> : position.isin}</td>
+          <td className="num">{position.quantity}</td><td className="num">{money(position.average_price)}</td>
+          <td className="num">{money(position.current_price)}</td><td className="num">{money(position.value)}</td>
+          <td className={`num ${position.profit_loss == null ? '' : Number(position.profit_loss) >= 0 ? 'up' : 'down'}`}>{money(position.profit_loss)}</td>
+        </tr>)}</tbody>
+      </table></div></div> : <div className="card emptybox"><Icon name="case" /><b>Позиций пока нет</b><p>Купите первый актив на рынке, чтобы увидеть его здесь.</p></div>
+    )}
+  </>
 }
 
 export function Rating() {
-  const { model, actions } = useStudio()
-  const account = model.account
-  const mine = { n: 'Вы · АК', ini: 'АК', c: '#E8112D', ret: myRet(account), lvl: levelOf(account.xp), you: true }
-  const all = [...TRADERS.map(trader => ({ ...trader, you: false })), mine].sort((a, b) => b.ret - a.ret)
-  const rank = all.findIndex(item => item.you) + 1
-  const ach = [
-    { icon: 'zap', n: 'Первая сделка', d: 'Совершите любую покупку или продажу.', got: account.tx.some(row => row.type !== 'top') },
-    { icon: 'layers', n: 'Диверсификатор', d: 'Держите позиции в 3+ секторах.', got: allocOf(account).length >= 3 },
-    { icon: 'book', n: 'Ученик', d: 'Пройдите первый урок курса.', got: account.lessons.length >= 1 },
-    { icon: 'target', n: 'Снайпер', d: 'Нереализованный P/L выше +$5 000.', got: unrealPL(account) > 5000 },
-    { icon: 'medal', n: 'Уровень 3', d: 'Наберите 200 XP сделками и уроками.', got: levelOf(account.xp) >= 3 },
-    { icon: 'coins', n: 'Крупный счёт', d: 'Стоимость счёта выше $150 000.', got: totalVal(account) > 150000 },
-  ]
-  return (
-    <>
-      <div className="pagehead enter"><h1>Рейтинг трейдеров</h1><div className="right"><button className="btn btn-ghost btn-sm" onClick={() => actions.tick()}><Icon name="trend" /> Обновить котировки</button></div>
-        <span className="sub">Доходность считается от стартового капитала симулятора · ваша позиция: <b className="mono">#{rank}</b> из {all.length} · обновляется после каждой сделки и тика котировок</span></div>
-      <div className="podium enter" style={{ '--d': '.06s' }}>{all.slice(0, 3).map((trader, i) => <div className={`pod ${i === 0 ? 'first' : ''}`} key={trader.n}><div className="medal">{['🥇', '🥈', '🥉'][i]}</div><div className="pav" style={{ background: trader.c }}>{trader.ini}</div><b>{trader.n}</b><div className={`ret ${trader.ret >= 0 ? 'up' : 'down'}`}>{fmtPct(trader.ret)}</div><small>Уровень {trader.lvl}{trader.you ? ' · это вы' : ''}</small></div>)}</div>
-      <div className="card tablecard enter" style={{ '--d': '.1s' }}><div className="tscroll"><table style={{ minWidth: 560 }}><thead><tr><th>#</th><th>Трейдер</th><th>Уровень</th><th>Доходность</th><th>Статус</th></tr></thead><tbody>
-        {all.map((trader, i) => <tr key={trader.n} className={trader.you ? 'you' : ''} style={{ cursor: 'default' }}><td className="num">{i + 1}</td><td><div className="tasset"><span className="flogo" style={{ background: trader.c, borderRadius: '50%' }}>{trader.ini}</span><div className="n">{trader.n}</div></div></td><td className="num">{trader.lvl}</td><td className={`num ${trader.ret >= 0 ? 'up' : 'down'}`}>{fmtPct(trader.ret)}</td><td>{trader.you ? <span className="tag buy">ваш аккаунт</span> : <span className="tag sec">{trader.ret > 15 ? 'агрессивный' : 'сбалансированный'}</span>}</td></tr>)}
-      </tbody></table></div></div>
-      <div className="sechead enter" style={{ '--d': '.14s', marginTop: 24 }}><h2>Достижения</h2><span className="hint">{ach.filter(item => item.got).length} из {ach.length} получено · XP: {account.xp}</span></div>
-      <div className="achgrid enter" style={{ '--d': '.16s' }}>{ach.map(item => <div className={`ach ${item.got ? 'got' : ''}`} key={item.n}><span className="ai"><Icon name={item.icon} /></span><div><b>{item.n}</b><p>{item.d}</p><span className="st">{item.got ? '✓ получено' : 'в процессе'}</span></div></div>)}</div>
-    </>
-  )
+  const traders = [...TRADERS].sort((a, b) => b.ret - a.ret)
+  return <>
+    <div className="pagehead enter"><h1>Рейтинг трейдеров</h1><span className="sub">Демонстрационные данные</span></div>
+    <div className="podium enter">{traders.slice(0, 3).map((trader, index) => <div key={trader.n} className={`pod ${index === 0 ? 'first' : ''}`}>
+      <div className="medal">{['🥇', '🥈', '🥉'][index]}</div><div className="pav" style={{ background: trader.c }}>{trader.ini}</div>
+      <b>{trader.n}</b><div className={`ret ${trader.ret >= 0 ? 'up' : 'down'}`}>{fmtPct(trader.ret)}</div>
+    </div>)}</div>
+    <div className="card tablecard enter"><div className="tscroll"><table><thead><tr><th>Место</th><th>Трейдер</th><th>Уровень</th><th>Доходность</th></tr></thead>
+      <tbody>{traders.map((trader, index) => <tr key={trader.n}><td>{index + 1}</td><td>{trader.n}</td><td>{trader.lvl}</td><td>{fmtPct(trader.ret)}</td></tr>)}</tbody>
+    </table></div></div>
+  </>
 }
 
 export function Learn() {
   const { model, actions, lessons } = useStudio()
   const done = model.account.lessons.length
   const level = levelOf(model.account.xp)
-  const next = lessons.find(lesson => !model.account.lessons.includes(lesson.id) && lesson.lvl <= level)?.id || 1
+  const next = lessons.find(lesson => !model.account.lessons.includes(lesson.id) && lessonAvailable(model.account.lessons, lesson.id))?.id || 1
   return (
     <>
-      <div className="pagehead enter"><h1>Обучение</h1><span className="sub">Курс «Базовые методы инвестора» · 8 уроков · XP за прохождение открывает новые уроки и уровни</span></div>
+      <div className="pagehead enter"><h1>Обучение</h1><span className="sub">Курс «Базовые методы инвестора» · 8 уроков · Проходите уроки по порядку и получайте XP</span></div>
       <div className="card coursehead enter" style={{ '--d': '.05s' }}>
         <div className="lthumb art-bull" style={{ width: 86, height: 86 }}><Bull /></div>
         <div className="cp"><div className="t"><span>Прогресс курса</span><b>{done}/8 · {Math.round(done / 8 * 100)}%</b></div>
@@ -353,10 +237,10 @@ export function Learn() {
         <button className="btn btn-brand" onClick={() => actions.openLesson(next)}><Icon name="book" /> Продолжить курс</button>
       </div>
       <div className="lessongrid enter" style={{ '--d': '.1s' }}>{lessons.map((lesson, i) => {
-        const locked = lesson.lvl > level
+        const locked = !lessonAvailable(model.account.lessons, lesson.id)
         const passed = model.account.lessons.includes(lesson.id)
         return <div key={lesson.id} className={`lesson ${locked ? 'locked' : ''} ${passed ? 'done' : ''}`} style={{ '--d': `${i * .04}s` }} role="button" tabIndex={0} onClick={() => actions.openLesson(lesson.id)}>
-          <div className="ln">УРОК {lesson.id} {passed ? <span className="ok"><Icon name="check" /> пройден</span> : locked ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icon name="lock" /> уровень {lesson.lvl}</span> : ''}</div>
+          <div className="ln">УРОК {lesson.id} {passed ? <span className="ok"><Icon name="check" /> пройден</span> : locked ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icon name="lock" /> после урока {lesson.id - 1}</span> : ''}</div>
           <h3>{lesson.t}</h3><p>{lesson.d}</p>
           <div className="lf"><Icon name="clock" style={tiny} /> {lesson.min} мин <span className="xp">+{lesson.xp} XP</span></div>
         </div>
@@ -378,14 +262,12 @@ export function Settings() {
           {row('palette', 'Семантическая палитра', 'Классика: зелёный рост / красный спад. Дейтеран-режим: синий / оранжевый — различимо при дальтонизме.',
             <select className="sel" aria-label="Палитра" value={settings.palette} onChange={e => actions.palette(e.target.value)}><option value="classic">Классическая</option><option value="deutan">Синий / оранжевый</option></select>)}
           <div className="palpreview" style={{ margin: '-6px 0 10px 54px' }}><i style={{ background: 'var(--up)' }} /><i style={{ background: 'var(--down)' }} /><i style={{ background: '#4F8DF7' }} /><i style={{ background: '#F5A623' }} /><i style={{ background: '#EC4899' }} /><i style={{ background: '#2DD4BF' }} /></div>
-          {row('coins', 'Компактные суммы', 'Показывать $128,4к вместо полных значений на карточках счёта.', sw('compact', settings.compact))}
+          {row('coins', 'Компактные суммы', 'Показывать 128,4 тыс. ₽ вместо полных значений на карточках счёта.', sw('compact', settings.compact))}
           {row('eye', 'Анимации и фон', 'Живой фон, входные анимации, конфетти и плавные числа.', sw('motion', settings.motion === 'on'))}
         </div>
         <div className="card"><div className="sechead" style={{ marginBottom: 6 }}><h2 style={{ fontSize: 16 }}>Данные симулятора</h2></div>
-          {row('trend', 'Автообновление котировок', 'Лёгкий тик цен каждые 45 секунд, пока вкладка активна.', sw('autoTick', settings.autoTick))}
-          {row('download', 'Экспорт состояния', 'Полный JSON: счёт, позиции, избранное, история, прогресс.', <button className="btn btn-ghost btn-sm" onClick={() => actions.exportJSON()}><Icon name="download" /> JSON</button>)}
-          {row('download', 'Экспорт истории', 'CSV всех операций для таблицы или отчёта.', <button className="btn btn-ghost btn-sm" onClick={() => actions.exportCSV()}><Icon name="download" /> CSV</button>)}
-          {row('undo', 'Сброс демо-данных', 'Вернуть стартовый счёт, позиции и прогресс. Можно отменить сразу после сброса.', <button className="btn btn-down btn-sm" onClick={() => actions.reset()}><Icon name="trash" /> Сбросить</button>)}
+          {row('trend', 'Автообновление котировок', 'Обновлять котировки и портфель каждые 45 секунд, пока вкладка активна.', sw('autoTick', settings.autoTick))}
+          {row('download', 'Экспорт состояния', 'Снимок портфеля, избранное и прогресс обучения.', <button className="btn btn-ghost btn-sm" onClick={() => actions.exportJSON()}><Icon name="download" /> JSON</button>)}
         </div>
       </div>
     </>
@@ -396,7 +278,6 @@ export function Drawers() {
   const { model, actions, lessons } = useStudio()
   const drawer = model.drawer
   if (!drawer) return null
-  if (drawer.type === 'asset') return <AssetDrawer />
   if (drawer.type === 'lesson') {
     const lesson = lessons.find(item => item.id === drawer.id)
     if (!lesson) return null
@@ -444,61 +325,6 @@ function requireArt(id) {
   return packs[id]
 }
 
-function AssetDrawer() {
-  const { model, actions, sectors } = useStudio()
-  const ticker = model.drawer.t
-  const asset = findAsset(model, ticker)
-  if (!asset) return null
-  const account = model.account
-  const change = chgOf(asset)
-  const pos = account.holdings[ticker]
-  const live = model.closes?.ticker === ticker && model.closes.period === account.period ? model.closes.vals : null
-  const series = assetSeries(asset, account.period, account.tickSeed, live)
-  const qty = Math.floor(model.trade.qty) || 0
-  const gross = qty * asset.p
-  const fee = gross * FEE
-  const total = model.trade.side === 'buy' ? gross + fee : gross - fee
-  let error = ''
-  if (qty <= 0) error = 'Введите количество больше нуля.'
-  else if (model.trade.side === 'buy' && total > account.cash) error = `Недостаточно свободных средств: не хватает ${fmt2(total - account.cash)}. Пополните счёт или уменьшите объём.`
-  else if (model.trade.side === 'sell' && (!pos || qty > pos.qty)) error = `Нет позиции для продажи: доступно ${pos ? pos.qty : 0} шт.`
-  const venue = asset.live ? 'MOEX TQBR' : 'NASDAQ/NYSE'
-  return <Shell title={`${asset.n} · ${ticker}`} sub={`карточка актива · ${asset.live ? 'котировка площадки' : 'демо-котировки'}`}>
-    <div className="ad-top"><Mark asset={asset} /><div><h4>{asset.n}</h4><span className="t">{ticker} · {sectors[asset.sec]?.n || 'Финансы'} · {venue}</span></div>
-      <button className={`icobtn star ${account.favs.includes(ticker) ? 'on' : ''}`} style={{ marginLeft: 'auto' }} aria-label={`Избранное ${ticker}`} onClick={() => actions.favToggle(ticker)}><Icon name="star" /></button></div>
-    <div className="ad-price"><b>{fmt2(asset.p)}</b><span className={`chg ${change >= 0 ? 'up' : 'down'}`}><Icon name={change >= 0 ? 'up' : 'down'} />{fmtPct(change)} сегодня</span></div>
-    <div className="ctabs">{['1Д', '1Н', '1М', '3М', '1Г'].map(period => <button key={period} className={account.period === period ? 'on' : ''} onClick={() => actions.setPeriod(period)}>{period}</button>)}</div>
-    <LineChart vals={series.vals} labels={series.labels} height={150} />
-    <div className="ad-stats">
-      <div className="ad-stat"><div className="t">Диапазон дня</div><b>{fmt2(asset.rng[0])} – {fmt2(asset.rng[1])}</b></div>
-      <div className="ad-stat"><div className="t">P/E</div><b>{asset.live && !asset.pe ? '—' : Number(asset.pe).toFixed(1)}</b></div>
-      <div className="ad-stat"><div className="t">Капитализация</div><b>{asset.cap}</b></div>
-      <div className="ad-stat"><div className="t">Комиссия</div><b>0,1%</b></div>
-    </div>
-    {pos ? <div className="ad-pos"><div className="t">Ваша позиция</div>
-      <div className="r"><span>Количество</span><b>{pos.qty} шт.</b></div>
-      <div className="r"><span>Средняя цена</span><b>{fmt2(pos.avg)}</b></div>
-      <div className="r"><span>Стоимость</span><b>{fmt2(pos.qty * asset.p)}</b></div>
-      <div className="r"><span>Нереализованный P/L</span><b className={asset.p - pos.avg >= 0 ? 'up' : 'down'}>{moneySigned((asset.p - pos.avg) * pos.qty)}</b></div>
-    </div> : <div className="ad-pos" style={{ background: 'var(--surface)', borderColor: 'var(--line)' }}><div className="t" style={{ color: 'var(--dim)' }}>Позиции нет</div><div className="r"><span>Свободно для покупки</span><b>{fmt2(account.cash)}</b></div></div>}
-    <div className="tradetabs"><button className={model.trade.side === 'buy' ? 'on-buy' : ''} onClick={() => actions.setSide('buy')}>Купить</button><button className={model.trade.side === 'sell' ? 'on-sell' : ''} onClick={() => actions.setSide('sell')}>Продать</button></div>
-    <label htmlFor="tradeQty">Количество акций</label>
-    <div className="qtyrow"><div className="minput"><input id="tradeQty" inputMode="numeric" value={model.trade.qty} aria-label="Количество акций" onChange={e => actions.setQty(Math.max(0, Math.floor(parseFloat(e.target.value) || 0)))} onKeyDown={e => { if (e.key === 'Enter') actions.trade() }} /><span style={{ fontSize: 13 }}>шт.</span></div>
-      <div className="stepper"><button aria-label="Плюс одна" onClick={() => actions.bumpQty(1)}><Icon name="plus" /></button><button aria-label="Минус одна" onClick={() => actions.bumpQty(-1)}><Icon name="minus" /></button></div></div>
-    <div className="mquick">{[25, 50, 75, 100].map(pct => <button key={pct} onClick={() => actions.qtyPct(pct)}>{pct}%</button>)}</div>
-    <div className="est">
-      <div className="er"><span>Цена</span><b>{fmt2(asset.p)}</b></div>
-      <div className="er"><span>Количество</span><b>{qty} шт.</b></div>
-      <div className="er"><span>Сумма</span><b>{fmt2(gross)}</b></div>
-      <div className="er"><span>Комиссия 0,1%</span><b>{fmt2(fee)}</b></div>
-      <div className="er total"><span>{model.trade.side === 'buy' ? 'Списание со счёта' : 'Зачисление на счёт'}</span><b>{fmt2(total)}</b></div>
-      <div className="er"><span>{model.trade.side === 'buy' ? 'Свободно сейчас' : 'В позиции сейчас'}</span><b>{model.trade.side === 'buy' ? fmt2(account.cash) : (pos ? `${pos.qty} шт.` : '0 шт.')}</b></div>
-    </div>
-    {error && <p className="merr"><Icon name="alert" />{error}</p>}
-    <button className={`btn ${model.trade.side === 'buy' ? 'btn-up' : 'btn-down'}`} style={{ width: '100%' }} disabled={!!error} onClick={() => actions.trade()}>{model.trade.side === 'buy' ? <><Icon name="up" /> Купить</> : <><Icon name="down" /> Продать</>} {ticker}</button>
-  </Shell>
-}
-
 function Shell({ title, sub, children }) {
   const { actions } = useStudio()
   return (
@@ -512,5 +338,3 @@ function Shell({ title, sub, children }) {
     </>
   )
 }
-
-export { moneySigned }

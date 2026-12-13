@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { ApiError, history, instruments, oneQuote, quoteBatch } from './api'
 import { money, percent, when } from './format'
 import { Icon, Mark } from './icons'
-import { INSTRUMENTS, chgOf, fmt2, fmtPct, series } from './mock'
 import { useStudio } from './studio'
 
 const PAGE = 48
@@ -32,7 +31,7 @@ export function MarketScreen() {
 }
 
 export function MoexBoard() {
-  const { actions } = useStudio()
+  const { actions, model } = useStudio()
   const [draft, setDraft] = useState('')
   const [query, setQuery] = useState('')
   const [offset, setOffset] = useState(0)
@@ -61,13 +60,13 @@ export function MoexBoard() {
       .then(async data => {
         if (!live) return
         const items = (data?.items || []).map(item => ({
+          id: item.id,
           t: item.ticker,
           n: item.name || item.ticker,
-          live: true,
           bg: '#3B2A36',
           logo: 'letter',
         }))
-        setPage({ items, total: data?.total || 0, fallback: false })
+        setPage({ items, total: data?.total || 0 })
         if (!items.length) { setQuotes({}); return }
         try {
           const rows = await quoteBatch(items.map(item => item.t))
@@ -81,14 +80,12 @@ export function MoexBoard() {
       })
       .catch(() => {
         if (!live) return
-        const q = query.toLowerCase()
-        const items = INSTRUMENTS.filter(item => !q || item.n.toLowerCase().includes(q) || item.t.toLowerCase().includes(q))
-        setPage({ items, total: items.length, fallback: true })
+        setPage({ items: [], total: 0 })
         setQuotes({})
-        setError('Каталог MOEX сейчас недоступен, показан список макета')
+        setError('Каталог MOEX сейчас недоступен. Попробуйте позже.')
       })
     return () => { live = false }
-  }, [query, offset])
+  }, [query, offset, model.refreshVersion])
 
   const items = page?.items || []
   const total = page?.total || 0
@@ -100,20 +97,20 @@ export function MoexBoard() {
           <Icon name="search" />
           <input value={draft} placeholder="Поиск по всем акциям: SBER, Газпром…" aria-label="Поиск по всем акциям" onChange={e => setDraft(e.target.value)} />
         </div>
-        {page && !page.fallback && <span className="dim">{total ? offset + 1 : 0}–{Math.min(offset + items.length, total)} из {total}</span>}
+        {page && <span className="dim">{total ? offset + 1 : 0}–{Math.min(offset + items.length, total)} из {total}</span>}
       </div>
       {page === null && !error && <p className="muted">Загружаем каталог MOEX…</p>}
       {error && <p className="aerr">{error}</p>}
-      {page && !items.length && <div className="emptybox"><Icon name="search" /><b>Ничего не найдено</b><p>Нет акций с таким тикером или названием.</p></div>}
+      {page && !error && !items.length && <div className="emptybox"><Icon name="search" /><b>Ничего не найдено</b><p>Нет акций с таким тикером или названием.</p></div>}
       <div className="stockgrid">
         {items.map(item => {
           const quote = quotes[item.t]
-          const pct = item.live ? percent(quote?.changePercent) : { n: chgOf(item), text: fmtPct(chgOf(item)) }
-          const price = item.live ? (quote?.last != null ? rub(quote.last) : '—') : fmt2(item.p)
+          const pct = percent(quote?.changePercent)
+          const price = rub(quote?.last)
           const open = tip === item.t
           return (
-            <button key={item.t} type="button" className="favcard stockcard" onClick={() => actions.openTicker(item.t, item.n)} onMouseEnter={() => setTip(item.t)} onMouseLeave={() => setTip(null)} onFocus={() => setTip(item.t)} onBlur={() => setTip(null)}>
-              <div className="fhead"><Mark asset={item} /><div><div className="fname">{item.n}</div><div className="ftick">{item.t} · {item.live ? 'MOEX' : 'макет'}</div></div></div>
+            <button key={item.t} type="button" className="favcard stockcard" onClick={() => actions.openTicker(item.t, item.n, item.id)} onMouseEnter={() => setTip(item.t)} onMouseLeave={() => setTip(null)} onFocus={() => setTip(item.t)} onBlur={() => setTip(null)}>
+              <div className="fhead"><Mark asset={item} /><div><div className="fname">{item.n}</div><div className="ftick">{item.t} · MOEX</div></div></div>
               <div className="fprice">{price}</div>
               <div className={`fchange ${pct ? (pct.n < 0 ? 'down' : 'up') : ''}`}>{pct ? pct.text : '—'}</div>
               {open && (
@@ -128,7 +125,7 @@ export function MoexBoard() {
           )
         })}
       </div>
-      {page && !page.fallback && total > PAGE && (
+      {page && total > PAGE && (
         <div className="pager">
           <button className="btn btn-ghost btn-sm" type="button" disabled={offset === 0} onClick={() => setOffset(value => Math.max(0, value - PAGE))}>Назад</button>
           <button className="btn btn-ghost btn-sm" type="button" disabled={offset + PAGE >= total} onClick={() => setOffset(value => value + PAGE)}>Дальше</button>
@@ -139,9 +136,10 @@ export function MoexBoard() {
 }
 
 export function TickerPage() {
-  const { model, actions } = useStudio()
+  const { model, actions, student } = useStudio()
   const symbol = model.ticker
   const [name, setName] = useState(model.tickerName || '')
+  const [isin, setIsin] = useState(model.isin || '')
   const [period, setPeriod] = useState('month')
   const [quote, setQuote] = useState(undefined)
   const [quoteErr, setQuoteErr] = useState('')
@@ -150,16 +148,17 @@ export function TickerPage() {
 
   useEffect(() => {
     let live = true
-    setName(model.tickerName || '')
+    if (model.isin) return undefined
     instruments({ q: symbol, limit: 20, offset: 0 })
       .then(data => {
         if (!live) return
         const hit = (data?.items || []).find(item => String(item.ticker).toUpperCase() === symbol)
         if (hit?.name) setName(hit.name)
+        if (hit?.id) setIsin(hit.id)
       })
       .catch(() => {})
     return () => { live = false }
-  }, [symbol, model.tickerName])
+  }, [symbol, model.isin])
 
   useEffect(() => {
     let live = true
@@ -169,7 +168,7 @@ export function TickerPage() {
       .then(data => { if (live) setQuote(data) })
       .catch(err => { if (live) { setQuote(null); setQuoteErr(err instanceof ApiError && err.status === 404 ? 'Бумага не найдена' : (err.message || 'Котировка недоступна')) } })
     return () => { live = false }
-  }, [symbol])
+  }, [symbol, model.refreshVersion])
 
   useEffect(() => {
     let live = true
@@ -179,25 +178,27 @@ export function TickerPage() {
       .then(data => {
         if (!live) return
         const rows = Array.isArray(data?.candles) ? data.candles : []
-        setCandles(rows.length ? rows : fallbackCandles(symbol, period))
+        setCandles(rows)
+        if (!rows.length) setHistErr('За выбранный период свечей нет.')
       })
       .catch(err => {
         if (!live) return
-        const fallback = fallbackCandles(symbol, period)
-        setCandles(fallback)
-        if (!fallback.length) setHistErr(err.message || 'История недоступна')
+        setHistErr(err.message || 'История недоступна')
       })
     return () => { live = false }
   }, [symbol, period])
 
   const pct = percent(quote?.changePercent)
-  const mock = INSTRUMENTS.find(item => item.t === symbol)
+  const favorite = student.favorites?.includes(symbol) || false
 
   return (
     <>
       <div className="pagehead enter">
         <h1>{name ? `${name} · ${symbol}` : symbol}</h1>
         <div className="right">
+          <button className="btn btn-ghost btn-sm" type="button" aria-pressed={favorite} disabled={student.favorites == null || student.savingFavorite || (!isin && !favorite)} onClick={() => student.toggleFavorite(symbol)}>
+            <Icon name="star" />{favorite ? 'В избранном' : 'В избранное'}
+          </button>
           <button className="btn btn-ghost btn-sm" type="button" onClick={() => actions.closeTicker()}><Icon name="arrL" /> К рынку</button>
         </div>
         <span className="sub">Акция MOEX · {when(quote?.quoteTime || quote?.receivedAt)}</span>
@@ -211,8 +212,9 @@ export function TickerPage() {
             <div className={pct ? (pct.n < 0 ? 'down' : 'up') : 'dim'}>{pct ? pct.text : 'Изменение не пришло'}</div>
           </>
         )}
-        {!quote && quoteErr && mock && <div className="qprice">{fmt2(mock.p)}</div>}
+        {(student.errors.favorites || student.errors.home) && <p className="aerr" role="alert">{student.errors.favorites || student.errors.home}</p>}
       </div>
+      <TradeForm symbol={symbol} isin={isin} quote={quote?.last} student={student} />
       <div className="card enter" style={{ marginTop: 16 }}>
         <div className="ctabs" style={{ marginBottom: 14 }}>
           {PERIODS.map(([id, label]) => (
@@ -227,20 +229,57 @@ export function TickerPage() {
   )
 }
 
-function fallbackCandles(symbol, period) {
-  const asset = INSTRUMENTS.find(item => item.t === symbol)
-  if (!asset) return []
-  const spec = { day: [26, .4], week: [28, 1.1], month: [30, 3.9], halfYear: [32, 8.4], year: [34, 21], fiveYears: [34, 21] }[period] || [30, 3.9]
-  const start = asset.p / (1 + spec[1] / 100)
-  const vals = series(asset.seed, spec[0], asset.p - start, asset.p * .01).map(value => start + value)
-  const end = new Date(2026, 10, 22).getTime()
-  return vals.map((value, index) => ({
-    begin: new Date(end - (vals.length - 1 - index) * 86400000).toISOString(),
-    open: value,
-    high: value * 1.008,
-    low: value * 0.992,
-    close: value,
-  }))
+function TradeForm({ symbol, isin, quote, student }) {
+  const [side, setSide] = useState('buy')
+  const [quantity, setQuantity] = useState('1')
+  const [result, setResult] = useState(null)
+  const [error, setError] = useState('')
+  const position = student.portfolio?.positions.find(item => item.isin === isin)
+  const units = Number(quantity)
+  const validQuantity = /^[0-9]+$/.test(quantity) && units >= 1 && units <= 1000000
+  const [, whole, fraction = ''] = String(quote ?? '').match(/^(\d+)(?:\.(\d+))?$/) || []
+  const decimals = fraction.padEnd(3, '0')
+  const unitMinor = Number(whole) * 100 + Number(decimals.slice(0, 2)) + (Number(decimals[2]) >= 5 ? 1 : 0)
+  const canSubmit = Boolean(isin && unitMinor > 0 && validQuantity && !student.trading)
+  const estimated = validQuantity && unitMinor > 0 ? units * unitMinor / 100 : null
+
+  async function submit(event) {
+    event.preventDefault()
+    if (!canSubmit) return
+    setResult(null)
+    setError('')
+    try {
+      const completed = await student.trade(side, isin, units)
+      if (completed) setResult({ ...completed, side })
+    } catch (err) {
+      setError(!err.status || err.status >= 500
+        ? 'Сервер не подтвердил результат. Проверьте портфель перед повторной заявкой.'
+        : err.status === 409
+          ? side === 'buy' ? 'Недостаточно свободных средств для покупки.' : 'Сервер отклонил продажу. Проверьте количество акций и состояние счёта.'
+          : err.message)
+    }
+  }
+
+  return <form className="card enter" style={{ marginTop: 16 }} onSubmit={submit}>
+    <div className="sechead"><h2>Учебная сделка</h2></div>
+    <div className="tradetabs">
+      <button type="button" aria-pressed={side === 'buy'} className={side === 'buy' ? 'on-buy' : ''} disabled={student.trading} onClick={() => setSide('buy')}>Купить</button>
+      <button type="button" aria-pressed={side === 'sell'} className={side === 'sell' ? 'on-sell' : ''} disabled={student.trading} onClick={() => setSide('sell')}>Продать</button>
+    </div>
+    <label htmlFor="tradeQuantity">Количество акций</label>
+    <div className="minput"><input id="tradeQuantity" type="text" inputMode="numeric" pattern="[0-9]+" required value={quantity} disabled={student.trading} onChange={event => setQuantity(event.target.value)} /><span>шт.</span></div>
+    <div className="est">
+      <div className="er"><span>Примерная сумма</span><b>{money(estimated)}</b></div>
+      <div className="er"><span>Свободные средства</span><b>{money(student.portfolio ? student.portfolio.balance_minor / 100 : null)}</b></div>
+      <div className="er"><span>В позиции</span><b>{student.portfolio ? `${position?.quantity ?? 0} шт.` : '—'}</b></div>
+    </div>
+    <p className="dim">Сделка исполняется по актуальной цене сервера.</p>
+    {!validQuantity && <p className="aerr">Введите целое число от 1 до 1 000 000.</p>}
+    {error && <p className="aerr" role="alert">{error}</p>}
+    {result && <p role="status">{result.side === 'buy' ? 'Куплено' : 'Продано'} {result.quantity} шт. по {money(result.price)}. Баланс после сделки: {money(result.balance_minor / 100)}.</p>}
+    {student.errors.portfolio && <p className="aerr" role="alert">Портфель не удалось обновить. <button className="link" type="button" onClick={student.refresh}>Повторить</button></p>}
+    <button className={`btn ${side === 'buy' ? 'btn-up' : 'btn-down'}`} disabled={!canSubmit} type="submit">{student.trading ? 'Выполняем…' : `${side === 'buy' ? 'Купить' : 'Продать'} ${symbol}`}</button>
+  </form>
 }
 
 function CandleBoard({ candles, period }) {

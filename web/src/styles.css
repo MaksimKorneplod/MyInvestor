@@ -706,3 +706,8 @@ html,body,#root{min-height:100%}
 .pager{display:flex;gap:10px;margin:4px 0 24px}
 @media(max-width:900px){.stockgrid{grid-template-columns:repeat(2,1fr)}.tickerchart{height:360px}}
 @media(max-width:560px){.stockgrid{grid-template-columns:1fr}}
+
+.school-registration { margin-bottom: 16px; }
+.school-registration-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; }
+.school-registration .minput { margin: 6px 0; }
+.school-registration .minput input { width: 100%; }
