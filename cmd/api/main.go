@@ -94,6 +94,8 @@ func main() {
 	stockLister := moex.NewStockLister(moexClient)
 	stockSource := service.NewMOEXStockSource(stockLister)
 	instrumentCatalog := service.NewCatalog(stockSource, instrumentCatalogTTL)
+	favorites := service.Favorites{Store: repository.FavoritesStore{Pool: dbPool}, Catalog: instrumentCatalog}
+	handler.MountFavorites(mux, studentStore, favorites)
 	mux.HandleFunc("GET /api/v1/instruments", handler.InstrumentsHandler(instrumentCatalog))
 
 	port := cfg.HTTPAddr
