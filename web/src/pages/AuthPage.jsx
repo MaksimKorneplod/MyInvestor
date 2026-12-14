@@ -1,3 +1,4 @@
+import { ErrorNotice } from '../notifications'
 import { useState } from 'react'
 import { ApiError, loginSchool, loginStudent, registerSchool } from '../api'
 import { sessionFromLogin } from '../session'
@@ -150,7 +151,7 @@ export default function AuthPage({ onAuthenticated }) {
                   <input type="password" value={school.confirmPassword} autoComplete="new-password" placeholder="Введите пароль ещё раз" onChange={e => setSchool({ ...school, confirmPassword: e.target.value })} />
                 </label>
               )}
-              {schoolErr && <p className="aerr" role="alert">{schoolErr}</p>}
+              {schoolErr && <ErrorNotice message={schoolErr} />}
               <button className="btn btn-brand" type="submit" disabled={schoolPending}>
                 {schoolPending ? 'Подождите…' : reg ? <><Icon name="check" /> Создать площадку</> : <><Icon name="arrR" /> Войти в кабинет</>}
               </button>
@@ -168,7 +169,7 @@ export default function AuthPage({ onAuthenticated }) {
                   <button type="button" className="password-toggle" aria-label={showPassword ? 'Скрыть пароль' : 'Показать пароль'} onClick={() => setShowPassword(value => !value)}><Icon name="eye" /></button>
                 </span>
               </label>
-              {studentErr && <p className="aerr" role="alert">{studentErr}</p>}
+              {studentErr && <ErrorNotice message={studentErr} />}
               <button className="btn btn-brand" type="submit" disabled={studentPending}>{studentPending ? 'Входим…' : <><Icon name="arrR" /> Войти</>}</button>
             </form>
           )}

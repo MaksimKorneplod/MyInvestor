@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { ErrorNotice } from './notifications'
+import { useEffect, useRef, useState } from 'react'
 import { Bull, Icon, Mark } from './icons'
 import { TRADERS, fmtMoney, fmtPct, levelOf } from './mock'
 import { money, percent } from './format'
@@ -40,7 +41,7 @@ export function NewsFeed() {
       </div>
       <div className="card news-page">
         {data === null && !error && <p className="muted">Загружаем ленту новостей…</p>}
-        {error && <p className="aerr">{error}</p>}
+        {error && <ErrorNotice message={error} />}
         {data && !items.length && <div className="emptybox"><Icon name="news" /><b>Новостей нет</b><p>Источник сейчас не вернул новости.</p></div>}
         {!!items.length && (
           <>
@@ -78,10 +79,35 @@ export function NewsFeed() {
   )
 }
 
+function useCarousel(count, motion) {
+  const carousel = useRef(null)
+  const [carouselEdges, setCarouselEdges] = useState({ start: true, end: true })
+  useEffect(() => {
+    const node = carousel.current
+    if (!node) return undefined
+    const update = () => setCarouselEdges({
+      start: node.scrollLeft <= 1,
+      end: node.scrollLeft + node.clientWidth >= node.scrollWidth - 1,
+    })
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(node)
+    node.addEventListener('scroll', update, { passive: true })
+    return () => { observer.disconnect(); node.removeEventListener('scroll', update) }
+  }, [count])
+  function scroll(direction) {
+    const node = carousel.current
+    if (node) node.scrollBy({ left: direction * node.clientWidth, behavior: motion === 'off' ? 'instant' : 'smooth' })
+  }
+  return { ref: carousel, edges: carouselEdges, scroll }
+}
+
 export function Home() {
   const { model, actions, student } = useStudio()
   const { account } = model
   const { portfolio, home, favorites, savingFavorite, errors } = student
+  const favoriteCarousel = useCarousel(favorites?.length, account.settings.motion)
+  const marketCarousel = useCarousel(home?.instruments?.length, account.settings.motion)
   const byTicker = new Map((home?.instruments || []).map(item => [item.ticker, item]))
   const quotes = new Map((home?.quotes || []).map(item => [item.ticker, item]))
   const available = portfolio ? portfolio.balance_minor / 100 : null
@@ -98,7 +124,7 @@ export function Home() {
       return <div key={ticker} className="favcard enter">
         <div className="fhead"><Mark asset={{ t: ticker, n: name, bg: '#3B2A36', logo: 'letter' }} />
           <div><button className="link" onClick={() => actions.openTicker(ticker, name, instrument?.id)}>{name}</button><div className="ftick">{ticker} · MOEX</div></div>
-          {favorite && <div className="fctrl"><button className="icobtn star on" type="button" disabled={savingFavorite} aria-label={`Убрать ${ticker} из избранного`} onClick={() => student.toggleFavorite(ticker)}><Icon name="star" /></button></div>}
+          {<div className="fctrl"><button className={`icobtn star ${favorites?.includes(ticker) ? 'on' : ''}`} type="button" disabled={favorites == null || savingFavorite} aria-pressed={favorites?.includes(ticker) || false} aria-label={`Избранное ${ticker}`} onClick={() => student.toggleFavorite(ticker)}><Icon name="star" /></button></div>}
         </div>
         <div className="fprice">{money(quote?.last)}</div>
         {change && <div className={`fchange ${change.n >= 0 ? 'up' : 'down'}`}>{change.text}</div>}
@@ -110,29 +136,38 @@ export function Home() {
       <div className="pagehead enter"><h1>Главная</h1><div className="right">
         <button className="btn btn-ghost btn-sm" onClick={actions.tick}><Icon name="trend" /> Обновить данные</button>
       </div><span className="sub">Учебный портфель, избранные инструменты и свежие новости рынка.</span></div>
-      {errors.portfolio && <p className="aerr" role="alert">Не удалось обновить портфель. {errors.portfolio}</p>}
+      {errors.portfolio && <ErrorNotice message={`Не удалось обновить портфель. ${errors.portfolio}`} />}
       <div className="balance home-balance enter" style={{ '--d': '.05s' }}>
         <div className="bleft"><div className="lbl"><span className="live" />Ваш инвестиционный счёт</div>
           <div className="bnum js-total">{display(portfolio?.total_value)}</div>
-          {portfolio && portfolio.total_value == null && <small>Часть котировок недоступна</small>}
+          {portfolio && portfolio.total_value == null && <ErrorNotice message="Часть котировок недоступна." />}
         </div>
         <div className="bright">
           <div className="brow"><Icon name="coins" /><div><div className="t">Свободные средства</div><div className="v">{display(available)}</div></div></div>
           <div className="brow"><Icon name="trend" /><div><div className="t">В инвестициях</div><div className="v">{display(invested)}</div></div></div>
         </div>
       </div>
-      <div className="sechead enter"><h2>Избранные инструменты</h2><button className="link" onClick={actions.openMarket}>Все активы <Icon name="arrR" /></button></div>
-      {errors.home && <p className="aerr" role="alert">Не удалось обновить данные главной. {errors.home}</p>}
-      {errors.favorites && <p className="aerr" role="alert">{errors.favorites}</p>}
-      <div className="favgrid">
+      <div className="sechead enter"><h2 id="favorites-heading">Избранные инструменты</h2>
+        {favorites?.length > 0 && <div className="favorite-controls">
+          <button type="button" className="icobtn" aria-label="Предыдущие избранные" disabled={favoriteCarousel.edges.start} onClick={() => favoriteCarousel.scroll(-1)}><Icon name="arrL" /></button>
+          <button type="button" className="icobtn" aria-label="Следующие избранные" disabled={favoriteCarousel.edges.end} onClick={() => favoriteCarousel.scroll(1)}><Icon name="arrR" /></button>
+        </div>}
+      </div>
+      {errors.home && <ErrorNotice message={`Не удалось обновить данные главной. ${errors.home}`} />}
+      {errors.favorites && <ErrorNotice message={errors.favorites} />}
+      <div ref={favoriteCarousel.ref} className="favorites-carousel" role="region" aria-labelledby="favorites-heading" tabIndex={0}>
         {favorites == null ? <p className="dim">{errors.home ? 'Избранное недоступно.' : 'Загружаем избранное…'}</p>
           : favorites.length ? cards(favorites, true)
           : <div className="favempty enter"><Icon name="star" /><b>Пока пусто</b><p>Откройте карточку акции и нажмите на звезду.</p><button className="btn btn-brand btn-sm" onClick={actions.openMarket}>Открыть рынок</button></div>}
       </div>
-      <div className="sechead enter"><h2>Инструменты MOEX</h2><button className="link" onClick={actions.openMarket}>К каталогу <Icon name="arrR" /></button></div>
-      {home?.unavailable.includes('catalog') && <p className="dim">Каталог временно недоступен.</p>}
-      {home?.unavailable.includes('quotes') && <p className="dim">Котировки временно недоступны.</p>}
-      <div className="favgrid">{cards((home?.instruments || []).slice(0, 4).map(item => item.ticker))}</div>
+      <div className="sechead enter"><h2 id="market-heading">Инструменты MOEX</h2>
+        <div className="favorite-controls">
+          <button type="button" className="icobtn" aria-label="Предыдущие инструменты MOEX" disabled={marketCarousel.edges.start} onClick={() => marketCarousel.scroll(-1)}><Icon name="arrL" /></button>
+          <button type="button" className="icobtn" aria-label="Следующие инструменты MOEX" disabled={marketCarousel.edges.end} onClick={() => marketCarousel.scroll(1)}><Icon name="arrR" /></button>
+        </div><button className="link" onClick={actions.openMarket}>К каталогу <Icon name="arrR" /></button></div>
+      {home?.unavailable.includes('catalog') && <ErrorNotice message="Каталог временно недоступен." />}
+      {home?.unavailable.includes('quotes') && <ErrorNotice message="Котировки временно недоступны." />}
+      <div ref={marketCarousel.ref} className="favorites-carousel" role="region" aria-labelledby="market-heading" tabIndex={0}>{cards((home?.instruments || []).map(item => item.ticker))}</div>
       <div className="sechead enter" style={{ '--d': '.14s' }}><h2>Новости рынка</h2><button className="link" onClick={() => actions.openNewsList()}>Все новости <Icon name="arrR" /></button></div>
       {news[0] && (
         <div className="newsrow enter" style={{ '--d': '.16s' }}>
@@ -185,14 +220,14 @@ export function Portfolio() {
       <button className="btn btn-ghost btn-sm" onClick={actions.tick}><Icon name="trend" /> Обновить данные</button>
       <button className="btn btn-brand btn-sm" onClick={actions.openMarket}>Открыть рынок <Icon name="arrR" /></button>
     </div><span className="sub">Позиции и оценка по котировкам MOEX</span></div>
-    {errors.portfolio && <p className="aerr" role="alert">Не удалось обновить портфель. {errors.portfolio}</p>}
+    {errors.portfolio && <ErrorNotice message={`Не удалось обновить портфель. ${errors.portfolio}`} />}
     <div className="statgrid enter">
       <div className="stat"><div className="t">Стоимость счёта</div><b>{money(total)}</b></div>
       <div className="stat"><div className="t">Свободные средства</div><b>{money(cash)}</b></div>
       <div className="stat"><div className="t">В инвестициях</div><b>{money(total == null ? null : Number(total) - cash)}</b></div>
       <div className="stat"><div className="t">Нереализованный результат</div><b className={pl == null ? '' : pl >= 0 ? 'up' : 'down'}>{money(pl)}</b></div>
     </div>
-    {portfolio && total == null && <p className="dim">Часть котировок недоступна, поэтому итоговая оценка временно скрыта.</p>}
+    {portfolio && total == null && <ErrorNotice message="Часть котировок недоступна, поэтому итоговая оценка временно скрыта." />}
     {!portfolio && !errors.portfolio ? <p className="dim" role="status">Загружаем портфель…</p> : portfolio && (
       positions.length ? <div className="card tablecard enter"><div className="tscroll"><table>
         <thead><tr><th>Актив</th><th>Количество</th><th>Средняя цена</th><th>Текущая цена</th><th>Стоимость</th><th>Прибыль/убыток</th></tr></thead>

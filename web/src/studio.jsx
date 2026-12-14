@@ -1,3 +1,4 @@
+import { notify } from './notifications'
 import { createContext, useContext, useEffect, useState } from 'react'
 import { loadNews } from './live'
 import { LESSONS, MOCK_NEWS, uid } from './mock'
@@ -63,11 +64,6 @@ export function StudioProvider({ session, onExpired, children }) {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  function toast(text, kind = 'info') {
-    const id = uid()
-    setModel(m => ({ ...m, toasts: [...m.toasts, { id, text, kind }] }))
-    setTimeout(() => setModel(m => ({ ...m, toasts: m.toasts.filter(item => item.id !== id) })), 4200)
-  }
 
   const actions = {
     nav: navigate,
@@ -97,7 +93,7 @@ export function StudioProvider({ session, onExpired, children }) {
     openLesson(id) {
       const lesson = LESSONS.find(item => item.id === id)
       if (lesson && !lessonAvailable(prefs.lessons, id)) {
-        toast('Сначала пройдите предыдущий урок.', 'warn')
+        notify('Сначала пройдите предыдущий урок.', 'warn')
         return
       }
       update({ drawer: { type: 'lesson', id }, dd: null, query: '' })

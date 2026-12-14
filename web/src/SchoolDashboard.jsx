@@ -1,3 +1,4 @@
+import { ErrorNotice, notify } from './notifications'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, createSchoolStudent, schoolStudent, schoolStudentReport, schoolStudents, updateSchoolStudentAccess } from './api'
 import { Icon } from './icons'
@@ -118,7 +119,7 @@ export default function SchoolDashboard({ token, compactRows = false }) {
         setListError(errorText(error))
       }
     } catch (error) {
-      setAccessMessage(errorText(error))
+      notify(errorText(error))
     } finally {
       setSavingAccess(false)
     }
@@ -135,7 +136,7 @@ export default function SchoolDashboard({ token, compactRows = false }) {
       setItems(current => current.map(item => item.studentId === updated.studentId ? { ...item, ...updated } : item))
       setAccessMessage(updated.suspended ? 'Доступ ученика приостановлен.' : 'Доступ ученика восстановлен.')
     } catch (error) {
-      setAccessMessage(errorText(error))
+      notify(errorText(error))
     } finally {
       setSavingAccess(false)
     }
@@ -189,7 +190,7 @@ export default function SchoolDashboard({ token, compactRows = false }) {
         setSelectedId(student.studentId)
         setListVersion(value => value + 1)
       }} />}
-      {exportError && <div className="school-alert" role="alert">{exportError}</div>}
+      {exportError && <ErrorNotice message={exportError} />}
       <section className="school-layout">
         <div className={`card school-roster enter${compactRows ? ' compact-rows' : ''}`}>
           <form className="school-search" onSubmit={search}>
@@ -197,7 +198,7 @@ export default function SchoolDashboard({ token, compactRows = false }) {
             <input value={queryInput} onChange={event => setQueryInput(event.target.value)} placeholder="Имя или email ученика" aria-label="Поиск учеников" />
             <button type="submit" className="btn btn-brand btn-sm">Найти</button>
           </form>
-          {listError && <div className="school-alert" role="alert">{listError}</div>}
+          {listError && <ErrorNotice message={listError} />}
           {loadingList ? <div className="school-empty">Загружаем список…</div> : items.length ? (
             <>
               <div className="tscroll">
@@ -240,7 +241,7 @@ export default function SchoolDashboard({ token, compactRows = false }) {
         <section className="school-detail">
           {!selectedId ? <div className="card school-empty enter"><Icon name="users" /><b>Выберите ученика</b><span>Здесь появятся данные портфеля, сделки и настройки доступа.</span></div>
             : loadingDetail ? <div className="card school-empty">Загружаем профиль ученика…</div>
-              : detailError ? <div className="card school-alert" role="alert">{detailError}</div>
+              : detailError ? <ErrorNotice message={detailError} />
                 : detail && <>
                   <div className="card enter">
                     <div className="school-profile-head">
@@ -349,7 +350,7 @@ function StudentRegistration({ token, onClose, onCreated }) {
         <label>Почта<span className="minput"><input required type="email" maxLength={254} autoComplete="off" value={details.email} onChange={event => update('email', event.target.value)} /></span></label>
         <label>Доступ до включительно<span className="minput"><input required type="date" min={minimumDate} value={details.expirationDate} onChange={event => update('expirationDate', event.target.value)} /></span></label>
       </div>
-      {error && <p className="school-alert" role="alert">{error}</p>}
+      {error && <ErrorNotice message={error} />}
       <div className="mactions"><button className="btn btn-ghost" type="button" disabled={saving} onClick={onClose}>Закрыть</button>
         <button className="btn btn-brand" type="submit" disabled={saving}>{saving ? 'Создаём…' : 'Создать ученика'}</button></div>
     </form>}

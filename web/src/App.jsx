@@ -1,3 +1,4 @@
+import { ErrorNotice, Notifications } from './notifications'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Logo, Icon } from './icons'
 import { instruments, logout } from './api'
@@ -11,7 +12,7 @@ import { initials } from './format'
 import SchoolDashboard from './SchoolDashboard'
 import SchoolSettings from './SchoolSettings'
 
-const NAV = [['home', 'home', 'Главная'], ['portfolio', 'case', 'Портфель'], ['rating', 'trophy', 'Рейтинг'], ['news', 'news', 'Новости'], ['learn', 'book', 'Обучение'], ['settings', 'gear', 'Настройки']]
+const NAV = [['home', 'home', 'Главная'], ['market', 'trend', 'Рынок'], ['portfolio', 'case', 'Портфель'], ['rating', 'trophy', 'Рейтинг'], ['news', 'news', 'Новости'], ['learn', 'book', 'Обучение'], ['settings', 'gear', 'Настройки']]
 
 function Defs() {
   return (
@@ -96,14 +97,10 @@ function Shell({ session, onLeave, leaving }) {
       <aside className={`sidebar${model.sideOpen ? ' open' : ''}`}>
         <div className="logo"><Logo /><div><b>MyInvestor</b><small>УЧИСЬ · ТОРГУЙ · РАСТИ</small></div></div>
         <nav className="snav" aria-label="Основная навигация">
-          {NAV.map(([page, icon, name]) => <button key={page} className={model.page === page || (page === 'portfolio' && model.page === 'ticker') ? 'on' : ''} onClick={() => actions.nav(page)}><Icon name={icon} /><span>{name}</span>{page === 'learn' ? <span className="nbadge">{account.lessons.length}/8</span> : null}</button>)}
+          {NAV.map(([page, icon, name]) => <button key={page} className={model.page === page || (page === 'market' && model.page === 'ticker') ? 'on' : ''} onClick={() => actions.nav(page)}><Icon name={icon} /><span>{name}</span>{page === 'learn' ? <span className="nbadge">{account.lessons.length}/8</span> : null}</button>)}
         </nav>
         <div className="sxp"><div className="t"><span>Уровень <b>{level}</b></span><span>{account.xp % 100} / 100 XP</span></div><div className="xpbar"><i style={{ width: `${account.xp % 100}%` }} /></div></div>
-        <div className="spromo">
-          <svg width="120" height="40" viewBox="0 0 120 40">{[8, 14, 11, 20, 17, 26, 23, 32, 29, 38].map((h, i) => <rect key={h + i} x={i * 12} y={40 - h} width="7" height={h} rx="2" fill="#FF4D5E" opacity={.35 + i * .065} />)}</svg>
-          <p>Учись. Инвестируй. Расти.</p>
-          <button onClick={() => actions.nav('learn')}>К обучению <Icon name="arrR" /></button>
-        </div>
+
       </aside>
       <div className="main">
         <header className="topbar">
@@ -157,7 +154,7 @@ function Shell({ session, onLeave, leaving }) {
           </div>
         </div>
       )}
-      <div className="toasts" aria-live="polite">{model.toasts.map(item => <div key={item.id} className={`toast ${item.kind}`}><Icon name={item.kind === 'error' ? 'alert' : item.kind === 'info' ? 'info' : 'check'} /><span>{item.text}</span></div>)}</div>
+
     </>
   )
 }
@@ -288,10 +285,11 @@ export default function App() {
 
   return (
     <>
+      <Notifications />
       {!session
         ? <AuthPage onAuthenticated={enter} />
         : <StudioProvider key={session.accessToken} session={session} onExpired={expire}>{session.role === 'school' ? <SchoolShell session={session} onLeave={leave} leaving={leaving} /> : <Shell session={session} onLeave={leave} leaving={leaving} />}</StudioProvider>}
-      {sessionMessage && <div className="toasts" role="status"><div className="toast info"><Icon name="info" />{sessionMessage}</div></div>}
+      {sessionMessage && <ErrorNotice message={sessionMessage} />}
       {transitioning && <div className="auth-transition" role="status" aria-label="Вход выполнен">
         <div className="auth-transition-content"><Logo /><span>Добро пожаловать</span><i /></div>
       </div>}

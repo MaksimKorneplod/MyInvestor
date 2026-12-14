@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { ErrorNotice } from './notifications'
+import { useEffect, useRef, useState } from 'react'
 import { ApiError, history, instruments, oneQuote, quoteBatch } from './api'
 import { money, percent, when } from './format'
 import { Icon, Mark } from './icons'
@@ -14,6 +15,57 @@ const PERIODS = [
   ['fiveYears', '5Л'],
 ]
 
+const CHART_TYPES = [
+  ['candles', 'Свечи'],
+  ['line', 'Линейный'],
+  ['area', 'Область'],
+  ['bars', 'Бары'],
+  ['columns', 'Столбиковый'],
+]
+
+function ChartTypeIcon({ type }) {
+  const shapes = {
+    candles: <><path d="M6 3v18M12 2v20M18 5v15" /><path d="M4 7h4v8H4zM10 5h4v7h-4zM16 10h4v6h-4z" fill="var(--bg2)" /></>,
+    line: <path d="m3 17 5-6 4 3 4-8 5 3" />,
+    area: <><path d="m3 17 5-6 4 3 4-8 5 3v12H3z" fill="currentColor" opacity=".18" /><path d="m3 17 5-6 4 3 4-8 5 3" /></>,
+    bars: <path d="M6 3v17M3 8h3m0 7h3M12 2v20m-3-12h3m0-4h3M18 4v16m-3-7h3m0 4h3" />,
+    columns: <path d="M3 21h18M5 11h3v10H5zM11 4h3v17h-3zM17 8h3v13h-3z" />,
+  }
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{shapes[type]}</svg>
+}
+
+function ChartTypePicker({ value, onChange }) {
+  const dropdown = useRef(null)
+  const trigger = useRef(null)
+  useEffect(() => {
+    function close(event) {
+      if (!dropdown.current?.contains(event.target)) dropdown.current.open = false
+    }
+    function escape(event) {
+      if (event.key === 'Escape' && dropdown.current?.open) {
+        dropdown.current.open = false
+        trigger.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [])
+  return <details className="chart-type-picker" ref={dropdown}>
+    <summary ref={trigger} aria-label="Вид графика"><ChartTypeIcon type={value} /><span>{CHART_TYPES.find(([id]) => id === value)?.[1]}</span><span className="chart-type-chevron" aria-hidden="true">⌄</span></summary>
+    <div className="chart-type-options" role="group" aria-label="Выбор вида графика">
+      {CHART_TYPES.map(([id, name]) => <button key={id} type="button" aria-pressed={id === value} onClick={() => {
+        onChange(id)
+        dropdown.current.open = false
+        trigger.current?.focus()
+      }}><ChartTypeIcon type={id} /><span>{name}</span>{id === value && <Icon name="check" />}</button>)}
+    </div>
+  </details>
+}
+
 function rub(value) {
   return money(value)
 }
@@ -23,7 +75,7 @@ export function MarketScreen() {
     <>
       <div className="pagehead enter">
         <h1>Рынок</h1>
-        <span className="sub">Акции MOEX · поиск по тикеру и названию идёт по всему каталогу</span>
+        <span className="sub">Акции MOEX</span>
       </div>
       <MoexBoard />
     </>
@@ -31,9 +83,7 @@ export function MarketScreen() {
 }
 
 export function MoexBoard() {
-  const { actions, model } = useStudio()
-  const [draft, setDraft] = useState('')
-  const [query, setQuery] = useState('')
+  const { actions, model, student } = useStudio()
   const [offset, setOffset] = useState(0)
   const [page, setPage] = useState(null)
   const [quotes, setQuotes] = useState({})
@@ -41,22 +91,9 @@ export function MoexBoard() {
   const [tip, setTip] = useState(null)
 
   useEffect(() => {
-    const id = setTimeout(() => {
-      setQuery(draft.trim())
-      setOffset(0)
-    }, 300)
-    return () => clearTimeout(id)
-  }, [draft])
-
-  useEffect(() => {
     let live = true
     setError('')
-    if ([...query].length > 100) {
-      setPage({ items: [], total: 0 })
-      setError('Запрос длиннее 100 символов')
-      return
-    }
-    instruments({ q: query, limit: PAGE, offset })
+    instruments({ limit: PAGE, offset })
       .then(async data => {
         if (!live) return
         const items = (data?.items || []).map(item => ({
@@ -85,7 +122,7 @@ export function MoexBoard() {
         setError('Каталог MOEX сейчас недоступен. Попробуйте позже.')
       })
     return () => { live = false }
-  }, [query, offset, model.refreshVersion])
+  }, [offset, model.refreshVersion])
 
   const items = page?.items || []
   const total = page?.total || 0
@@ -93,15 +130,12 @@ export function MoexBoard() {
   return (
     <>
       <div className="toolbar enter" style={{ '--d': '.1s' }}>
-        <div className="tsearch" style={{ flex: 1, maxWidth: 'none' }}>
-          <Icon name="search" />
-          <input value={draft} placeholder="Поиск по всем акциям: SBER, Газпром…" aria-label="Поиск по всем акциям" onChange={e => setDraft(e.target.value)} />
-        </div>
         {page && <span className="dim">{total ? offset + 1 : 0}–{Math.min(offset + items.length, total)} из {total}</span>}
       </div>
       {page === null && !error && <p className="muted">Загружаем каталог MOEX…</p>}
-      {error && <p className="aerr">{error}</p>}
-      {page && !error && !items.length && <div className="emptybox"><Icon name="search" /><b>Ничего не найдено</b><p>Нет акций с таким тикером или названием.</p></div>}
+      {error && <ErrorNotice message={error} />}
+      {student.errors.favorites && <ErrorNotice message={student.errors.favorites} />}
+      {page && !error && !items.length && <div className="emptybox"><Icon name="search" /><b>Каталог пуст</b><p>Список акций пока недоступен.</p></div>}
       <div className="stockgrid">
         {items.map(item => {
           const quote = quotes[item.t]
@@ -109,7 +143,9 @@ export function MoexBoard() {
           const price = rub(quote?.last)
           const open = tip === item.t
           return (
-            <button key={item.t} type="button" className="favcard stockcard" onClick={() => actions.openTicker(item.t, item.n, item.id)} onMouseEnter={() => setTip(item.t)} onMouseLeave={() => setTip(null)} onFocus={() => setTip(item.t)} onBlur={() => setTip(null)}>
+            <div key={item.t} className="favcard stockcard" onMouseEnter={() => setTip(item.t)} onMouseLeave={() => setTip(null)}>
+              <button type="button" className="icobtn star stock-favorite" aria-label={`Избранное ${item.t}`} aria-pressed={student.favorites?.includes(item.t) || false} disabled={student.favorites == null || student.savingFavorite} onClick={() => student.toggleFavorite(item.t)}><Icon name="star" /></button>
+              <button type="button" className="stock-open" onClick={() => actions.openTicker(item.t, item.n, item.id)} onMouseEnter={() => setTip(item.t)} onMouseLeave={() => setTip(null)} onFocus={() => setTip(item.t)} onBlur={() => setTip(null)}>
               <div className="fhead"><Mark asset={item} /><div><div className="fname">{item.n}</div><div className="ftick">{item.t} · MOEX</div></div></div>
               <div className="fprice">{price}</div>
               <div className={`fchange ${pct ? (pct.n < 0 ? 'down' : 'up') : ''}`}>{pct ? pct.text : '—'}</div>
@@ -121,7 +157,8 @@ export function MoexBoard() {
                   {quote && <span>{when(quote.quoteTime || quote.receivedAt)}</span>}
                 </div>
               )}
-            </button>
+              </button>
+            </div>
           )
         })}
       </div>
@@ -141,6 +178,7 @@ export function TickerPage() {
   const [name, setName] = useState(model.tickerName || '')
   const [isin, setIsin] = useState(model.isin || '')
   const [period, setPeriod] = useState('month')
+  const [chartType, setChartType] = useState('candles')
   const [quote, setQuote] = useState(undefined)
   const [quoteErr, setQuoteErr] = useState('')
   const [candles, setCandles] = useState(null)
@@ -193,44 +231,50 @@ export function TickerPage() {
 
   return (
     <>
-      <div className="pagehead enter">
-        <h1>{name ? `${name} · ${symbol}` : symbol}</h1>
-        <div className="right">
-          <button className="btn btn-ghost btn-sm" type="button" aria-pressed={favorite} disabled={student.favorites == null || student.savingFavorite || (!isin && !favorite)} onClick={() => student.toggleFavorite(symbol)}>
-            <Icon name="star" />{favorite ? 'В избранном' : 'В избранное'}
-          </button>
-          <button className="btn btn-ghost btn-sm" type="button" onClick={() => actions.closeTicker()}><Icon name="arrL" /> К рынку</button>
+      <div className="instrument-back">
+        <button className="btn btn-ghost btn-sm" type="button" onClick={() => actions.closeTicker()}><Icon name="arrL" /> К рынку</button>
+      </div>
+      <section className="card instrument-summary enter" aria-labelledby="instrument-title">
+        <div className="instrument-identity">
+          <h1 id="instrument-title">{name ? `${name} · ${symbol}` : symbol}</h1>
+          <span className="dim">Акция MOEX · {when(quote?.quoteTime || quote?.receivedAt)}</span>
         </div>
-        <span className="sub">Акция MOEX · {when(quote?.quoteTime || quote?.receivedAt)}</span>
-      </div>
-      <div className="card quotehead enter">
-        {quoteErr && <p className="aerr">{quoteErr}</p>}
-        {!quoteErr && quote === undefined && <p className="muted">Загружаем цену…</p>}
-        {quote && (
-          <>
-            <div className="qprice">{rub(quote.last)}</div>
-            <div className={pct ? (pct.n < 0 ? 'down' : 'up') : 'dim'}>{pct ? pct.text : 'Изменение не пришло'}</div>
-          </>
-        )}
-        {(student.errors.favorites || student.errors.home) && <p className="aerr" role="alert">{student.errors.favorites || student.errors.home}</p>}
-      </div>
-      <TradeForm symbol={symbol} isin={isin} quote={quote?.last} student={student} />
+        <div className="quote-values">
+          {!quoteErr && quote === undefined && <span className="dim">Загружаем цену…</span>}
+          <span className="qprice">{quote ? rub(quote.last) : '—'}</span>
+          {quote && <span className={pct ? (pct.n < 0 ? 'down' : 'up') : 'dim'}>{pct ? pct.text : '—'}</span>}
+        </div>
+        <button className="btn btn-ghost btn-sm quote-favorite" type="button" aria-pressed={favorite} disabled={student.favorites == null || student.savingFavorite || (!isin && !favorite)} onClick={() => student.toggleFavorite(symbol)}>
+          <Icon name="star" />{favorite ? 'В избранном' : 'В избранное'}
+        </button>
+        {quoteErr && <ErrorNotice message={quoteErr} />}
+        {(student.errors.favorites || student.errors.home) && <ErrorNotice message={student.errors.favorites || student.errors.home} />}
+      </section>
       <div className="card enter" style={{ marginTop: 16 }}>
-        <div className="ctabs" style={{ marginBottom: 14 }}>
+        <div className="chart-toolbar">
+        <div className="ctabs">
           {PERIODS.map(([id, label]) => (
             <button key={id} type="button" className={period === id ? 'on' : ''} onClick={() => setPeriod(id)}>{label}</button>
           ))}
         </div>
-        {histErr && <p className="aerr">{histErr}</p>}
-        {candles === null && !histErr && <p className="muted">Загружаем свечи…</p>}
-        {candles && <CandleBoard candles={candles} period={period} />}
+        <ChartTypePicker value={chartType} onChange={setChartType} />
+        </div>
+        {histErr && <ErrorNotice message={histErr} />}
+        {candles?.length ? <CandleBoard candles={candles} period={period} chartType={chartType} /> : (
+          <div className="chartwrap tickerchart chart-placeholder" aria-busy={candles === null && !histErr}>
+            <svg viewBox="0 0 960 420" aria-hidden="true" preserveAspectRatio="none">
+              {[18, 109.5, 201, 292.5, 384].map(y => <line key={y} x1="72" x2="944" y1={y} y2={y} stroke="var(--line)" strokeDasharray="3 4" />)}
+            </svg>
+            {candles === null && !histErr && <span className="chart-loading" role="status">Загружаем график…</span>}
+          </div>
+        )}
       </div>
+      <TradeForm symbol={symbol} isin={isin} quote={quote?.last} student={student} />
     </>
   )
 }
 
 function TradeForm({ symbol, isin, quote, student }) {
-  const [side, setSide] = useState('buy')
   const [quantity, setQuantity] = useState('1')
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
@@ -245,7 +289,8 @@ function TradeForm({ symbol, isin, quote, student }) {
 
   async function submit(event) {
     event.preventDefault()
-    if (!canSubmit) return
+    const side = event.nativeEvent.submitter?.value
+    if (!canSubmit || !['buy', 'sell'].includes(side)) return
     setResult(null)
     setError('')
     try {
@@ -263,9 +308,10 @@ function TradeForm({ symbol, isin, quote, student }) {
   return <form className="card enter" style={{ marginTop: 16 }} onSubmit={submit}>
     <div className="sechead"><h2>Учебная сделка</h2></div>
     <div className="tradetabs">
-      <button type="button" aria-pressed={side === 'buy'} className={side === 'buy' ? 'on-buy' : ''} disabled={student.trading} onClick={() => setSide('buy')}>Купить</button>
-      <button type="button" aria-pressed={side === 'sell'} className={side === 'sell' ? 'on-sell' : ''} disabled={student.trading} onClick={() => setSide('sell')}>Продать</button>
+      <button className="on-buy" type="submit" value="buy" disabled={!canSubmit}>Купить</button>
+      <button className="on-sell" type="submit" value="sell" disabled={!canSubmit}>Продать</button>
     </div>
+    {student.trading && <p role="status">Выполняем сделку…</p>}
     <label htmlFor="tradeQuantity">Количество акций</label>
     <div className="minput"><input id="tradeQuantity" type="text" inputMode="numeric" pattern="[0-9]+" required value={quantity} disabled={student.trading} onChange={event => setQuantity(event.target.value)} /><span>шт.</span></div>
     <div className="est">
@@ -274,15 +320,14 @@ function TradeForm({ symbol, isin, quote, student }) {
       <div className="er"><span>В позиции</span><b>{student.portfolio ? `${position?.quantity ?? 0} шт.` : '—'}</b></div>
     </div>
     <p className="dim">Сделка исполняется по актуальной цене сервера.</p>
-    {!validQuantity && <p className="aerr">Введите целое число от 1 до 1 000 000.</p>}
-    {error && <p className="aerr" role="alert">{error}</p>}
+    {!validQuantity && <ErrorNotice message="Введите целое число от 1 до 1 000 000." />}
+    {error && <ErrorNotice message={error} />}
     {result && <p role="status">{result.side === 'buy' ? 'Куплено' : 'Продано'} {result.quantity} шт. по {money(result.price)}. Баланс после сделки: {money(result.balance_minor / 100)}.</p>}
-    {student.errors.portfolio && <p className="aerr" role="alert">Портфель не удалось обновить. <button className="link" type="button" onClick={student.refresh}>Повторить</button></p>}
-    <button className={`btn ${side === 'buy' ? 'btn-up' : 'btn-down'}`} disabled={!canSubmit} type="submit">{student.trading ? 'Выполняем…' : `${side === 'buy' ? 'Купить' : 'Продать'} ${symbol}`}</button>
+    {student.errors.portfolio && <ErrorNotice message={student.errors.portfolio} />}
   </form>
 }
 
-function CandleBoard({ candles, period }) {
+function CandleBoard({ candles, period, chartType }) {
   const bars = candles.map(candle => {
     const open = Number(candle.open)
     const close = Number(candle.close)
@@ -298,6 +343,8 @@ function CandleBoard({ candles, period }) {
     }
   }).filter(Boolean)
   const [tip, setTip] = useState(null)
+  const tooltip = useRef(null)
+  useEffect(() => { setTip(null) }, [candles, period, chartType])
 
   if (!bars.length) {
     return <div className="emptybox"><b>Свечей за этот период нет</b><p>Пустой ряд — нормальный ответ, а не сбой биржи.</p></div>
@@ -309,7 +356,7 @@ function CandleBoard({ candles, period }) {
   const R = VW - 16
   const T = 18
   const B = VH - 36
-  const lo = Math.min(...bars.map(bar => bar.l))
+  const lo = chartType === 'columns' ? Math.min(0, ...bars.map(bar => bar.l)) : Math.min(...bars.map(bar => bar.l))
   const hi = Math.max(...bars.map(bar => bar.h))
   const span = (hi - lo) || 1
   const y = value => T + (1 - (value - lo) / span) * (B - T)
@@ -322,15 +369,29 @@ function CandleBoard({ candles, period }) {
   function move(event) {
     const rect = event.currentTarget.getBoundingClientRect()
     const px = (event.clientX - rect.left) / rect.width * VW
+    const py = (event.clientY - rect.top) / rect.height * VH
+    if (px < L || px > R || py < T || py > B) {
+      setTip(null)
+      return
+    }
     const index = Math.max(0, Math.min(bars.length - 1, Math.floor((px - L) / step)))
-    setTip({ index, left: x(index) / VW * 100, top: y(bars[index].h) / VH * 100 })
+    const width = tooltip.current?.offsetWidth || 190
+    const height = tooltip.current?.offsetHeight || 150
+    const cursorLeft = event.clientX - rect.left
+    const cursorTop = event.clientY - rect.top
+    const left = cursorLeft < rect.width / 2 ? cursorLeft + 16 : cursorLeft - width - 16
+    const top = cursorTop - height - 16
+    setTip({ index, px, py, value: hi - (py - T) / (B - T) * span,
+      left: Math.max(0, Math.min(rect.width - width, left)), top })
   }
 
   const hot = tip ? bars[tip.index] : null
+  const path = bars.map((bar, index) => `${index ? 'L' : 'M'} ${x(index)} ${y(bar.c)}`).join(' ')
+  const chartNames = { candles: 'Свечной график', line: 'Линейный график', area: 'График области', bars: 'Бары OHLC', columns: 'Столбиковый график' }
 
   return (
     <div className="chartwrap tickerchart">
-      <svg viewBox={`0 0 ${VW} ${VH}`} role="img" aria-label="Свечной график" onPointerMove={move} onPointerLeave={() => setTip(null)}>
+      <svg viewBox={`0 0 ${VW} ${VH}`} role="img" aria-label={chartNames[chartType]} preserveAspectRatio="none" onPointerMove={move} onPointerLeave={() => setTip(null)}>
         {grids.map(part => {
           const value = hi - part * span
           const yy = y(value)
@@ -343,24 +404,43 @@ function CandleBoard({ candles, period }) {
         })}
         {bars.map((bar, index) => index % vstep === 0 ? <line key={`v${bar.t || index}`} x1={x(index)} x2={x(index)} y1={T} y2={B} stroke="#3B2A36" strokeDasharray="2 5" /> : null)}
         <line x1={L} x2={R} y1={B} y2={B} stroke="#4E3644" />
-        {bars.map((bar, index) => {
-          const up = bar.c >= bar.o
-          const top = y(Math.max(bar.o, bar.c))
-          const height = Math.max(1.4, Math.abs(y(bar.o) - y(bar.c)))
-          return (
-            <g key={bar.t || index}>
-              <line x1={x(index)} x2={x(index)} y1={y(bar.h)} y2={y(bar.l)} stroke={up ? 'var(--up)' : 'var(--down)'} strokeWidth="1.4" />
-              <rect x={x(index) - bw / 2} y={top} width={bw} height={height} fill={up ? 'var(--up)' : 'var(--down)'} rx="1" />
-            </g>
-          )
+        {(chartType === 'line' || chartType === 'area') ? <>
+          {chartType === 'area' && <path d={`${path} L ${x(bars.length - 1)} ${B} L ${x(0)} ${B} Z`} fill="var(--brand2)" opacity=".16" />}
+          <path d={path} fill="none" stroke="var(--brand2)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+          {bars.length === 1 && <circle cx={x(0)} cy={y(bars[0].c)} r="3" fill="var(--brand2)" />}
+        </> : bars.map((bar, index) => {
+          const color = bar.c >= bar.o ? 'var(--up)' : 'var(--down)'
+          if (chartType === 'columns') {
+            return <rect key={bar.t || index} x={x(index) - bw / 2} y={Math.min(y(bar.c), y(0))} width={bw} height={Math.max(1, Math.abs(y(0) - y(bar.c)))} fill={color} rx="1" />
+          }
+          return <g key={bar.t || index}>
+            <line x1={x(index)} x2={x(index)} y1={y(bar.h)} y2={y(bar.l)} stroke={color} strokeWidth="1.4" />
+            {chartType === 'bars' ? <>
+              <line x1={x(index) - bw / 2} x2={x(index)} y1={y(bar.o)} y2={y(bar.o)} stroke={color} strokeWidth="1.8" />
+              <line x1={x(index)} x2={x(index) + bw / 2} y1={y(bar.c)} y2={y(bar.c)} stroke={color} strokeWidth="1.8" />
+            </> : <rect x={x(index) - bw / 2} y={y(Math.max(bar.o, bar.c))} width={bw} height={Math.max(1.4, Math.abs(y(bar.o) - y(bar.c)))} fill={color} rx="1" />}
+          </g>
         })}
         {[0, Math.floor(bars.length / 2), bars.length - 1].map(index => (
           <text key={index} x={x(index)} y={VH - 12} textAnchor="middle" fontSize="11" fill="#BCA9B2" fontFamily="JetBrains Mono,monospace">{axisLabel(bars[index].t, period)}</text>
         ))}
-        {hot && <line x1={x(tip.index)} x2={x(tip.index)} y1={T} y2={B} stroke="#F6EEF1" strokeDasharray="3 3" />}
+        {hot && <g className="chart-crosshair" pointerEvents="none">
+          <line x1={tip.px} x2={tip.px} y1={T} y2={B} stroke="var(--text)" strokeDasharray="4 4" />
+          <line x1={L} x2={R} y1={tip.py} y2={tip.py} stroke="var(--text)" strokeDasharray="4 4" />
+        </g>}
       </svg>
-      <div className="ctip" style={{ opacity: hot ? 1 : 0, left: tip ? `${Math.min(82, Math.max(18, tip.left))}%` : '50%', top: tip ? `${Math.max(8, tip.top)}%` : '12%' }}>
-        {hot ? `${axisLabel(hot.t, period)} · O ${rub(hot.o)} · H ${rub(hot.h)} · L ${rub(hot.l)} · C ${rub(hot.c)}` : ''}
+      {hot && <>
+        <span className="chart-axis-price" style={{ left: `${L / VW * 100}%`, top: `${tip.py / VH * 100}%` }}>{rub(tip.value)}</span>
+        <span className="chart-axis-time" style={{ left: `${Math.min(R - 50, Math.max(L + 50, tip.px)) / VW * 100}%`, top: `${B / VH * 100}%` }}>{axisLabel(hot.t, period)}</span>
+      </>}
+      <div ref={tooltip} className="ctip candle-tooltip" style={{ opacity: hot ? 1 : 0, left: tip?.left ?? 0, top: tip?.top ?? 0 }}>
+        {hot && <>
+          <b>{axisLabel(hot.t, period)}</b>
+          <div><span>Открытие</span><strong>{rub(hot.o)}</strong></div>
+          <div><span>Максимум</span><strong>{rub(hot.h)}</strong></div>
+          <div><span>Минимум</span><strong>{rub(hot.l)}</strong></div>
+          <div><span>Закрытие</span><strong>{rub(hot.c)}</strong></div>
+        </>}
       </div>
     </div>
   )
