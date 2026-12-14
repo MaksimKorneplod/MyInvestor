@@ -1,3 +1,4 @@
+import { ErrorNotice } from './notifications'
 import { Icon } from './icons'
 
 function SettingRow({ icon, title, description, control }) {
@@ -17,7 +18,7 @@ export default function SchoolSettings({ preferences, onChange, error }) {
         <h1>Настройки</h1>
         <span className="sub">Настройки отображения сохраняются в этом браузере для аккаунта школы</span>
       </div>
-      {error && <div className="school-alert" role="alert">{error}</div>}
+      {error && <ErrorNotice message={error} />}
       <div className="school-settings-grid enter">
         <section className="card">
           <div className="sechead" style={{ marginBottom: 6 }}><h2 style={{ fontSize: 16 }}>Отображение</h2></div>

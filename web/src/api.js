@@ -16,17 +16,17 @@ export async function api(path, { method = 'GET', body, token } = {}) {
   const headers = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (token) headers.Authorization = `Bearer ${token}`
-  let response
+  let response, text
   try {
     response = await fetch(path, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     })
+    text = await response.text()
   } catch {
     throw new ApiError(0, 'Нет соединения с сервером')
   }
-  const text = await response.text()
   let parsed = null
   if (text) {
     try { parsed = JSON.parse(text) } catch { parsed = { error: text } }
@@ -120,4 +120,28 @@ export function history(ticker, period) {
 export function news(limit = 30, offset = 0) {
   const params = new URLSearchParams({ limit: String(limit), offset: String(offset) })
   return api(`/api/v1/news?${params}`)
+}
+
+export function studentHome(token) {
+  return api('/api/v1/home', { token })
+}
+
+export function studentPortfolio(token) {
+  return api('/api/v1/student/portfolio', { token })
+}
+
+export function studentFavorites(token) {
+  return api('/api/v1/student/favorites', { token })
+}
+
+export function updateStudentFavorite(ticker, favorite, token) {
+  return api(`/api/v1/student/favorites/${encodeURIComponent(ticker)}`, { method: favorite ? 'PUT' : 'DELETE', token })
+}
+
+export function submitTrade(side, isin, quantity, token) {
+  return api(`/api/v1/student/trades/${side}`, { method: 'POST', body: { isin, quantity }, token })
+}
+
+export function createSchoolStudent(student, token) {
+  return api('/api/v1/schools/students', { method: 'POST', body: student, token })
 }
