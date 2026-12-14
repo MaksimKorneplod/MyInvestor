@@ -397,13 +397,13 @@ function CandleBoard({ candles, period, chartType }) {
           const yy = y(value)
           return (
             <g key={part}>
-              <line x1={L} x2={R} y1={yy} y2={yy} stroke="#3B2A36" strokeDasharray="3 4" />
-              <text x={L - 8} y={yy + 3} textAnchor="end" fontSize="11" fill="#BCA9B2" fontFamily="JetBrains Mono,monospace">{rub(value)}</text>
+              <line x1={L} x2={R} y1={yy} y2={yy} stroke="var(--line)" strokeDasharray="3 4" />
+              <text x={L - 8} y={yy + 3} textAnchor="end" fontSize="11" fill="var(--muted)" fontFamily="JetBrains Mono,monospace">{rub(value)}</text>
             </g>
           )
         })}
-        {bars.map((bar, index) => index % vstep === 0 ? <line key={`v${bar.t || index}`} x1={x(index)} x2={x(index)} y1={T} y2={B} stroke="#3B2A36" strokeDasharray="2 5" /> : null)}
-        <line x1={L} x2={R} y1={B} y2={B} stroke="#4E3644" />
+        {bars.map((bar, index) => index % vstep === 0 ? <line key={`v${bar.t || index}`} x1={x(index)} x2={x(index)} y1={T} y2={B} stroke="var(--line)" strokeDasharray="2 5" /> : null)}
+        <line x1={L} x2={R} y1={B} y2={B} stroke="var(--line2)" />
         {(chartType === 'line' || chartType === 'area') ? <>
           {chartType === 'area' && <path d={`${path} L ${x(bars.length - 1)} ${B} L ${x(0)} ${B} Z`} fill="var(--brand2)" opacity=".16" />}
           <path d={path} fill="none" stroke="var(--brand2)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
@@ -422,7 +422,7 @@ function CandleBoard({ candles, period, chartType }) {
           </g>
         })}
         {[0, Math.floor(bars.length / 2), bars.length - 1].map(index => (
-          <text key={index} x={x(index)} y={VH - 12} textAnchor="middle" fontSize="11" fill="#BCA9B2" fontFamily="JetBrains Mono,monospace">{axisLabel(bars[index].t, period)}</text>
+          <text key={index} x={x(index)} y={VH - 12} textAnchor="middle" fontSize="11" fill="var(--muted)" fontFamily="JetBrains Mono,monospace">{axisLabel(bars[index].t, period)}</text>
         ))}
         {hot && <g className="chart-crosshair" pointerEvents="none">
           <line x1={tip.px} x2={tip.px} y1={T} y2={B} stroke="var(--text)" strokeDasharray="4 4" />

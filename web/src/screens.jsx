@@ -1,3 +1,4 @@
+import Trajectory from './Trajectory'
 import { ErrorNotice } from './notifications'
 import { useEffect, useRef, useState } from 'react'
 import { Bull, Icon, Mark } from './icons'
@@ -7,6 +8,12 @@ import { lessonAvailable, useStudio } from './studio'
 import { ApiError, news } from './api'
 
 const tiny = { width: 12, height: 12 }
+
+function activateOnKey(event, action) {
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  event.preventDefault()
+  action()
+}
 
 export function NewsFeed() {
   const { actions } = useStudio()
@@ -102,8 +109,8 @@ function useCarousel(count, motion) {
   return { ref: carousel, edges: carouselEdges, scroll }
 }
 
-export function Home() {
-  const { model, actions, student } = useStudio()
+export function Home({ name }) {
+  const { model, actions, student, lessons } = useStudio()
   const { account } = model
   const { portfolio, home, favorites, savingFavorite, errors } = student
   const favoriteCarousel = useCarousel(favorites?.length, account.settings.motion)
@@ -114,8 +121,11 @@ export function Home() {
   const invested = portfolio?.total_value == null ? null : Number(portfolio.total_value) - available
   const news = account.news
   const done = account.lessons.length
+  const nextLesson = lessons.find(lesson => !account.lessons.includes(lesson.id) && lessonAvailable(account.lessons, lesson.id))
+  const accountTotal = Number(portfolio?.total_value)
+  const cashPercent = invested != null && accountTotal > 0 ? Math.max(0, Math.min(100, available / accountTotal * 100)) : null
   const display = value => value == null ? '—' : fmtMoney(Number(value), account.settings.compact)
-  function cards(tickers, favorite = false) {
+  function cards(tickers) {
     return tickers.map(ticker => {
       const instrument = byTicker.get(ticker)
       const quote = quotes.get(ticker)
@@ -133,20 +143,42 @@ export function Home() {
   }
   return (
     <div className="home-dashboard">
-      <div className="pagehead enter"><h1>Главная</h1><div className="right">
+      <div className="pagehead home-title enter"><div><p className="section-label">Главная</p><h1>{name ? `Привет, ${name}` : 'Ваш кабинет'}</h1></div><div className="right">
         <button className="btn btn-ghost btn-sm" onClick={actions.tick}><Icon name="trend" /> Обновить данные</button>
       </div><span className="sub">Учебный портфель, избранные инструменты и свежие новости рынка.</span></div>
       {errors.portfolio && <ErrorNotice message={`Не удалось обновить портфель. ${errors.portfolio}`} />}
-      <div className="balance home-balance enter" style={{ '--d': '.05s' }}>
+      <div className="home-overview"><section className="balance home-balance enter" style={{ '--d': '.05s' }}>
         <div className="bleft"><div className="lbl"><span className="live" />Ваш инвестиционный счёт</div>
           <div className="bnum js-total">{display(portfolio?.total_value)}</div>
           {portfolio && portfolio.total_value == null && <ErrorNotice message="Часть котировок недоступна." />}
         </div>
-        <div className="bright">
-          <div className="brow"><Icon name="coins" /><div><div className="t">Свободные средства</div><div className="v">{display(available)}</div></div></div>
-          <div className="brow"><Icon name="trend" /><div><div className="t">В инвестициях</div><div className="v">{display(invested)}</div></div></div>
+        <div className="account-breakdown">
+          <div className="account-allocation">
+            <div className="allocation-labels">
+              <div><span>Свободные средства</span><strong>{display(available)}</strong></div>
+              <div><span>В инвестициях</span><strong>{display(invested)}</strong></div>
+            </div>
+            {cashPercent != null && <div className="allocation-meter" role="img" aria-label={`Структура счёта: свободные средства ${Math.round(cashPercent)}%, в инвестициях ${100 - Math.round(cashPercent)}%`}>
+              <span style={{ width: `${cashPercent}%` }} />
+            </div>}
+          </div>
+          <div className="account-footer"><span>{portfolio ? `Открытых позиций: ${portfolio.positions.length}` : 'Открытые позиции'}</span><button type="button" className="link" onClick={() => actions.nav('portfolio')}>Портфель <Icon name="arrR" /></button></div>
         </div>
-      </div>
+      </section>
+      <section className="home-course enter" style={{ '--d': '.08s' }}>
+        <Trajectory />
+        <div className="course-content">
+          <p className="section-label">Обучение</p>
+          <h2>{nextLesson ? nextLesson.t : 'Курс пройден'}</h2>
+          <div className="course-progress">
+            <div><span>Прогресс курса</span><strong>{done} / {lessons.length}</strong></div>
+            <div className="lprog"><i style={{ width: `${done / lessons.length * 100}%` }} /></div>
+          </div>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => nextLesson ? actions.openLesson(nextLesson.id) : actions.nav('learn')}>
+            {nextLesson ? 'Продолжить обучение' : 'К материалам курса'} <Icon name="arrR" />
+          </button>
+        </div>
+      </section></div>
       <div className="sechead enter"><h2 id="favorites-heading">Избранные инструменты</h2>
         {favorites?.length > 0 && <div className="favorite-controls">
           <button type="button" className="icobtn" aria-label="Предыдущие избранные" disabled={favoriteCarousel.edges.start} onClick={() => favoriteCarousel.scroll(-1)}><Icon name="arrL" /></button>
@@ -157,7 +189,7 @@ export function Home() {
       {errors.favorites && <ErrorNotice message={errors.favorites} />}
       <div ref={favoriteCarousel.ref} className="favorites-carousel" role="region" aria-labelledby="favorites-heading" tabIndex={0}>
         {favorites == null ? <p className="dim">{errors.home ? 'Избранное недоступно.' : 'Загружаем избранное…'}</p>
-          : favorites.length ? cards(favorites, true)
+          : favorites.length ? cards(favorites)
           : <div className="favempty enter"><Icon name="star" /><b>Пока пусто</b><p>Откройте карточку акции и нажмите на звезду.</p><button className="btn btn-brand btn-sm" onClick={actions.openMarket}>Открыть рынок</button></div>}
       </div>
       <div className="sechead enter"><h2 id="market-heading">Инструменты MOEX</h2>
@@ -171,7 +203,7 @@ export function Home() {
       <div className="sechead enter" style={{ '--d': '.14s' }}><h2>Новости рынка</h2><button className="link" onClick={() => actions.openNewsList()}>Все новости <Icon name="arrR" /></button></div>
       {news[0] && (
         <div className="newsrow enter" style={{ '--d': '.16s' }}>
-          <article className="nfeature" role="button" tabIndex={0} onClick={() => actions.openNews(news[0].id)}>
+          <article className="nfeature" role="button" tabIndex={0} onClick={() => actions.openNews(news[0].id)} onKeyDown={event => activateOnKey(event, () => actions.openNews(news[0].id))}>
             {news[0].image && <div className="nimg"><img className="news-image" src={news[0].image} alt="" loading="lazy" onError={event => { event.currentTarget.closest('.nimg')?.remove() }} /></div>}
             <div className="nbody">
               {news[0].cat && <span className="nchip2">{news[0].cat}</span>}
@@ -181,7 +213,7 @@ export function Home() {
           </article>
           <div className="nside">
             {news.slice(1, 3).map(item => (
-              <article key={item.id} className="nitem" role="button" tabIndex={0} onClick={() => actions.openNews(item.id)}>
+              <article key={item.id} className="nitem" role="button" tabIndex={0} onClick={() => actions.openNews(item.id)} onKeyDown={event => activateOnKey(event, () => actions.openNews(item.id))}>
                 {item.image && <div className="nthumb"><img className="news-image" src={item.image} alt="" loading="lazy" onError={event => { event.currentTarget.closest('.nthumb')?.remove() }} /></div>}
                 <div className="ntxt"><span className="nchip2">{item.cat}</span><h4>{item.t}</h4><div className="nmeta"><span>{item.m}</span></div></div>
               </article>
@@ -189,20 +221,7 @@ export function Home() {
           </div>
         </div>
       )}
-      <div className="bottomrow enter" style={{ '--d': '.2s' }}>
-        <div className="card pcard">
-          <div className="sechead" style={{ marginBottom: 12 }}><h2 style={{ fontSize: 17 }}>Ваш портфель</h2><button className="link" onClick={() => actions.nav('portfolio')}>Все детали <Icon name="arrR" /></button></div>
-          <p className="dim">{portfolio ? `Открытых позиций: ${portfolio.positions.length}` : 'Баланс и позиции появятся после загрузки.'}</p>
-        </div>
-        <div className="card">
-          <div className="lhead"><Icon name="book" /><h2>Обучающие материалы</h2></div>
-          <div className="lbody"><div className="lthumb art-bull"><Bull /></div>
-            <div className="ltxt"><h4>Как анализировать рынок: базовые методы</h4><div className="lmeta">{account.lessons.includes(1) ? 'Урок 1 пройден ✓' : 'Урок 1 из 8'} · 7 мин чтения</div>
-              <div className="lprog"><i style={{ width: `${done / 8 * 100}%` }} /></div>
-              <div className="lmeta" style={{ marginTop: 6, fontSize: 11 }}>Курс пройден на {Math.round(done / 8 * 100)}% · +25 XP за урок</div></div></div>
-          <button className="btn btn-brand lbtn" onClick={() => actions.openLesson(1)}>Читать статью <Icon name="arrR" /></button>
-        </div>
-      </div>
+
     </div>
   )
 }
@@ -265,7 +284,7 @@ export function Learn() {
     <>
       <div className="pagehead enter"><h1>Обучение</h1><span className="sub">Курс «Базовые методы инвестора» · 8 уроков · Проходите уроки по порядку и получайте XP</span></div>
       <div className="card coursehead enter" style={{ '--d': '.05s' }}>
-        <div className="lthumb art-bull" style={{ width: 86, height: 86 }}><Bull /></div>
+        <Trajectory className="course-mark" />
         <div className="cp"><div className="t"><span>Прогресс курса</span><b>{done}/8 · {Math.round(done / 8 * 100)}%</b></div>
           <div className="lprog" style={{ height: 9 }}><i style={{ width: `${done / 8 * 100}%` }} /></div>
           <div className="t" style={{ marginTop: 10 }}><span>Ваш уровень: <b>{level}</b></span><span>{model.account.xp} XP всего</span></div></div>
@@ -274,7 +293,7 @@ export function Learn() {
       <div className="lessongrid enter" style={{ '--d': '.1s' }}>{lessons.map((lesson, i) => {
         const locked = !lessonAvailable(model.account.lessons, lesson.id)
         const passed = model.account.lessons.includes(lesson.id)
-        return <div key={lesson.id} className={`lesson ${locked ? 'locked' : ''} ${passed ? 'done' : ''}`} style={{ '--d': `${i * .04}s` }} role="button" tabIndex={0} onClick={() => actions.openLesson(lesson.id)}>
+        return <div key={lesson.id} className={`lesson ${locked ? 'locked' : ''} ${passed ? 'done' : ''}`} style={{ '--d': `${i * .04}s` }} role="button" tabIndex={0} onClick={() => actions.openLesson(lesson.id)} onKeyDown={event => activateOnKey(event, () => actions.openLesson(lesson.id))}>
           <div className="ln">УРОК {lesson.id} {passed ? <span className="ok"><Icon name="check" /> пройден</span> : locked ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icon name="lock" /> после урока {lesson.id - 1}</span> : ''}</div>
           <h3>{lesson.t}</h3><p>{lesson.d}</p>
           <div className="lf"><Icon name="clock" style={tiny} /> {lesson.min} мин <span className="xp">+{lesson.xp} XP</span></div>
@@ -344,7 +363,7 @@ export function Drawers() {
     </Shell>
   }
   return <Shell title="Все новости" sub="лента · 22 ноября 2026">
-    {model.account.news.map(item => <article key={item.id} className="nitem" style={{ marginBottom: 12 }} role="button" tabIndex={0} onClick={() => actions.openNews(item.id)}>
+    {model.account.news.map(item => <article key={item.id} className="nitem" style={{ marginBottom: 12 }} role="button" tabIndex={0} onClick={() => actions.openNews(item.id)} onKeyDown={event => activateOnKey(event, () => actions.openNews(item.id))}>
       {item.image && <div className="nthumb"><img className="news-image" src={item.image} alt="" loading="lazy" onError={event => { event.currentTarget.closest('.nthumb')?.remove() }} /></div>}
       <div className="ntxt"><span className="nchip2">{item.cat}</span><h4>{item.t}</h4><div className="nmeta"><span>{item.m}</span></div></div>
     </article>)}

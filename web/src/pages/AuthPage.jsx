@@ -1,3 +1,4 @@
+import Trajectory from '../Trajectory'
 import { notify } from '../notifications'
 import { useState } from 'react'
 import { ApiError, loginSchool, loginStudent, registerSchool } from '../api'
@@ -100,15 +101,7 @@ export default function AuthPage({ onAuthenticated }) {
             <h1>Разберись в рынке<br />на практике</h1>
             <p>Изучай акции, следи за котировками и тренируйся принимать инвестиционные решения без риска для реальных денег.</p>
           </div>
-          <div className="intro-chart enter" style={{ '--d': '.12s' }} aria-label="Демонстрационный график котировок">
-            <div className="chart-caption"><span>Портфель</span><b>ДЕМО</b></div>
-            <div className="chart-value">₽ 100 000 <span>учебный счёт</span></div>
-            <svg viewBox="0 0 420 110" preserveAspectRatio="none" aria-hidden="true">
-              <defs><linearGradient id="authChartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#FF4D5E" stopOpacity=".25" /><stop offset="1" stopColor="#FF4D5E" stopOpacity="0" /></linearGradient></defs>
-              <path d="M0 85 C30 77 35 90 62 70 S100 78 126 58 161 73 190 51 228 63 254 39 292 57 317 32 352 49 377 20 401 29 420 10 V110 H0Z" fill="url(#authChartFill)" />
-              <path d="M0 85 C30 77 35 90 62 70 S100 78 126 58 161 73 190 51 228 63 254 39 292 57 317 32 352 49 377 20 401 29 420 10" fill="none" stroke="#FF6877" strokeWidth="3" vectorEffect="non-scaling-stroke" />
-            </svg>
-          </div>
+          <Trajectory className="auth-trajectory enter" />
           <div className="intro-points enter" style={{ '--d': '.2s' }}>
             <div><Icon name="trend" /><span><b>Следи за рынком</b><small>Котировки и новости в одном месте</small></span></div>
             <div><Icon name="target" /><span><b>Учись без риска</b><small>Все операции — только в симуляторе</small></span></div>
@@ -133,7 +126,7 @@ export default function AuthPage({ onAuthenticated }) {
                   <input value={school.login} maxLength={50} autoComplete="nickname" placeholder="Например, школа № 12" onChange={e => setSchool({ ...school, login: e.target.value })} />
                 </label>
               )}
-              <label className="afield">Email
+              <label className="afield">Электронная почта
                 <input type="email" value={school.email} autoComplete="username" placeholder="name@school.ru" onChange={e => setSchool({ ...school, email: e.target.value })} />
               </label>
               <label className="afield">Пароль
@@ -155,7 +148,7 @@ export default function AuthPage({ onAuthenticated }) {
             <form className="gatecol" onSubmit={onStudent}>
               <h2>Вход для ученика</h2>
               <p className="asub">Используй данные, которые выдал преподаватель.</p>
-              <label className="afield">Email
+              <label className="afield">Электронная почта
                 <input type="email" value={student.email} autoComplete="username" onChange={e => setStudent({ ...student, email: e.target.value })} />
               </label>
               <label className="afield">Пароль

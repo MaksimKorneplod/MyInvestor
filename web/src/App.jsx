@@ -95,7 +95,7 @@ function Shell({ session, onLeave, leaving }) {
       <div className="aurora" aria-hidden="true"><i className="a1" /><i className="a2" /><i className="a3" /></div>
       <div className={`side-scrim${model.sideOpen ? ' open' : ''}`} onClick={() => actions.closeSide()} />
       <aside className={`sidebar${model.sideOpen ? ' open' : ''}`}>
-        <div className="logo"><Logo /><div><b>MyInvestor</b><small>УЧИСЬ · ТОРГУЙ · РАСТИ</small></div></div>
+        <div className="logo"><Logo /><div><b>MyInvestor</b><small>Кабинет ученика</small></div></div>
         <nav className="snav" aria-label="Основная навигация">
           {NAV.map(([page, icon, name]) => <button key={page} className={model.page === page || (page === 'market' && model.page === 'ticker') ? 'on' : ''} onClick={() => actions.nav(page)}><Icon name={icon} /><span>{name}</span>{page === 'learn' ? <span className="nbadge">{account.lessons.length}/8</span> : null}</button>)}
         </nav>
@@ -116,7 +116,7 @@ function Shell({ session, onLeave, leaving }) {
           <button ref={avatarRef} className="avatarbtn" aria-label="Профиль" onClick={() => actions.toggleDD('avatar')}><i>{initials(session.login || session.email)}</i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg></button>
         </header>
         <main className="page">
-          {model.page === 'home' && <Home />}
+          {model.page === 'home' && <Home name={session.login} />}
           {model.page === 'market' && <MarketScreen />}
           {model.page === 'ticker' && <TickerPage key={model.ticker} />}
           {model.page === 'portfolio' && <Portfolio />}
@@ -196,7 +196,7 @@ function SchoolShell({ session, onLeave, leaving }) {
       <div className="aurora" aria-hidden="true"><i className="a1" /><i className="a2" /><i className="a3" /></div>
       <div className={`side-scrim${menuOpen ? ' open' : ''}`} onClick={() => setMenuOpen(false)} />
       <aside className={`sidebar${menuOpen ? ' open' : ''}`}>
-        <div className="logo"><Logo /><div><b>MyInvestor</b><small>КАБИНЕТ ШКОЛЫ</small></div></div>
+        <div className="logo"><Logo /><div><b>MyInvestor</b><small>Кабинет школы</small></div></div>
         <nav className="snav" aria-label="Навигация школы">
           <button className={active === 'students' ? 'on' : ''} onClick={() => navigate('students')}><Icon name="users" /><span>Ученики</span></button>
           <button className={active === 'rating' ? 'on' : ''} onClick={() => navigate('rating')}><Icon name="trophy" /><span>Рейтинг</span></button>
