@@ -1,0 +1,88 @@
+.public { background:var(--canvas); --hero-height:max(710px,100svh) }
+.public-head { position:sticky; top:0; z-index:var(--header); background:#09090de8; backdrop-filter:blur(20px) }
+.public-head .wrap { height:var(--head); border-bottom:1px solid var(--line); flex-wrap:nowrap }
+.public-head nav { display:flex; gap:clamp(20px,3vw,52px); font-size:var(--control); color:var(--dim); margin-left:auto; margin-right:3vw }
+.public-head .public-menu { display:none }
+.story-error { padding-block:40px; color:var(--dim) }
+.public-head nav a:hover { color:white }
+.public-head .btn { border-radius:24px; padding-inline:20px }
+.hero { position:relative; isolation:isolate; display:grid; overflow:clip; background:radial-gradient(ellipse at 32% 80%,#60132766,transparent 58%),radial-gradient(ellipse at 70% 54%,#5f17252e,transparent 55%) }
+.terrain { position:absolute; z-index:-1; left:0; bottom:0; width:100%; height:58%; pointer-events:none; mask-image:linear-gradient(transparent,black 16%,black 78%,transparent 100%); background:radial-gradient(ellipse at 52% 38%,#e321254a,transparent 39%),radial-gradient(ellipse at 15% 50%,#701ea549,transparent 36%) }
+.terrain canvas,.terrain svg { width:100%; height:100%; position:absolute; inset:0 }
+.terrain polyline { stroke-dasharray:30 970; stroke-dashoffset:30; animation:current 13s linear infinite paused; filter:drop-shadow(0 0 7px white) }
+.terrain i { position:absolute; width:44%; height:75%; left:23%; top:13%; background:radial-gradient(ellipse,#ff795928,transparent 70%); animation:drift 10s ease-in-out infinite alternate paused; mix-blend-mode:screen }
+.terrain.static polyline { animation:none; stroke-dasharray:none; stroke:var(--accent); stroke-width:4px }
+.terrain.moving :is(polyline,i) { animation-play-state:running }
+@keyframes current { to { stroke-dashoffset:-970 } }
+@keyframes headline { from { opacity:.2 } }
+@keyframes drift { from { transform:translate(-45%,12%) } to { transform:translate(24%,-16%) } }
+.hero-grid { min-height:calc(var(--hero-height) - var(--head)); display:grid; grid-template-columns:1fr clamp(378px,30vw,490px); gap:4%; align-items:center; padding-block:40px 92px }
+.hero-copy { align-self:start; margin-top:clamp(50px,8vh,118px); animation:headline .75s var(--ease) }
+.hero h1 { font-size:clamp(52px,5.63vw,103px); font-weight:605; letter-spacing:-.071em; line-height:1.04 }
+.public em { font-style:normal; color:#ff5e50; background:linear-gradient(104deg,#ff416b 9%,#ff593d 60%,#ffab69); background-clip:text; -webkit-text-fill-color:transparent }
+.hero-copy p { margin-top:clamp(18px,2vw,34px); font-size:clamp(17px,1.34vw,23px); line-height:1.54; color:var(--dim); max-width:44ch; letter-spacing:-.021em; text-wrap:pretty }
+.gate { background:linear-gradient(140deg,#1d1b23,#111116 66%); box-shadow:inset 0 1px #ffffff0e,0 30px 100px #060509b5; border:1px solid #ffffff24; border-radius:var(--lg); padding:clamp(25px,2.38vw,43px) }
+.gate h2 { font-size:clamp(24px,1.9vw,32px); margin-bottom:22px }
+.gate .segments { width:100%; background:#0b0b10; padding:4px; margin-bottom:25px }
+.gate .segments button { flex:1; height:37px }
+.gate .segments svg { color:inherit }
+.gate form,.afield { display:grid; gap:18px }
+.afield { gap:8px; color:#d5d4dd; font-size:var(--control) }
+.afield label { color:inherit }
+.afield input { min-height:48px; font-size:15px; font-weight:440; border-radius:11px }
+.password-wrap { position:relative }
+.password-wrap input { padding-right:48px }
+.password-wrap .eye { position:absolute; right:6px; top:calc(50% - 18px) }
+.eye.concealed::after { content:''; position:absolute; width:20px; height:2px; background:currentColor; transform:rotate(-45deg) }
+.submit { min-height:49px; margin-top:4px; font-size:15px; font-weight:610; background:linear-gradient(110deg,#df1744,#f4353f 80%,#f85136); box-shadow:inset 0 1px #ffffff2a,0 6px 22px #ef172b26; color:white }
+.submit:hover { filter:brightness(1.09) }
+.gate p { margin-top:16px; text-align:center; font-size:var(--control); color:var(--muted) }
+.gate-change,.discover { display:flex; align-items:center; justify-content:center; gap:9px; font-size:var(--control); color:#dbdae6 }
+.gate-change { padding-top:21px; margin-top:21px; border-top:1px solid var(--line); width:100%; font-weight:540 }
+.gate-change:hover { color:#ff9367 }
+.gate-change svg { transform:rotate(-45deg); font-size:17px }
+.discover { position:absolute; bottom:30px; left:50%; transform:translateX(-50%); color:var(--dim) }
+.discover svg { font-size:19px }
+@media(max-height:800px) and (min-width:961px) {
+  .hero-copy { margin-top:30px }
+  .hero h1 { font-size:min(5.35vw,76px) }
+  .hero-copy p { font-size:17px; margin-top:20px }
+  .gate { padding:24px 28px }
+  .gate h2,.gate .segments { margin-bottom:16px }
+  .gate form { gap:12px }
+}
+@media(max-width:1180px) and (min-width:961px) { .hero h1 { font-size:5.25vw } }
+@media(max-width:960px) {
+  .hero-grid { grid-template-columns:minmax(0,1fr) 345px; gap:22px }
+  .hero h1 { font-size:clamp(37px,5vw,47px) }
+  .hero-copy p { max-width:32ch }
+}
+@media(max-width:760px) {
+  .public-head nav { display:none }
+  .public-head .wrap { position:relative }
+  .public-head .public-menu { display:flex; margin-left:auto }
+  .public-head nav.expanded { display:grid; gap:0; position:absolute; top:100%; right:0; width:min(280px,100%); background:var(--surface); padding:10px; border:1px solid var(--line2); border-radius:var(--radius); box-shadow:var(--shadow); margin:0 }
+  .public-head nav a { padding:13px; font-size:15px }
+  .public-head .btn { min-height:34px; padding:6px 14px }
+  .hero-grid { grid-template-columns:100%; padding:28px 0 70px; max-width:490px; gap:75px; align-content:center; min-height:calc(100svh - var(--head)) }
+  .hero-copy { margin:0; position:relative }
+  .hero h1 { font-size:clamp(30px,9vw,49px) }
+  .hero-copy p { font-size:14px; margin-top:13px; max-width:40ch }
+  .gate { padding:21px }
+  .gate h2 { font-size:21px; margin-bottom:14px }
+  .gate .segments { margin-bottom:15px }
+  .gate .segments button { height:32px }
+  .gate form { gap:12px }
+  .gate .afield { gap:5px }
+  .gate input { min-height:43px; font-size:16px }
+  .gate p,.gate-change { margin-top:12px; font-size:12px }
+  .gate-change { padding-top:14px }
+  .terrain { width:148%; left:-20%; top:calc(100% - 22px); height:194px; bottom:auto }
+  .terrain { mask-image:linear-gradient(transparent,black 30%,black 78%,transparent) }
+  .discover { bottom:20px }
+}
+@media(max-height:780px) and (max-width:760px) {
+  .hero-grid { gap:46px; padding-top:14px }
+  .hero-copy p { font-size:13px; margin-top:8px }
+  .gate { padding:16px }
+}

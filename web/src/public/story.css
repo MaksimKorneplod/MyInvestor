@@ -1,0 +1,111 @@
+.story { --space:clamp(100px,12vw,230px); --title:clamp(45px,5.25vw,100px); --body:clamp(17px,1.35vw,22px); --p:1 }
+.story :is(.philosophy,.trade-story > div,.capital-story .pin > div,.narration,.student-story > div,.school-story .wrap,.connections,.start,.closing) > h2 {
+  font-size:var(--title); letter-spacing:-.064em; font-weight:590; line-height:1.04; margin:22px 0 30px
+}
+.story :is(.philosophy,.capital-story .pin > div,.narration,.school-story .wrap,.connections) > p { font-size:var(--body); line-height:1.56; color:var(--dim); max-width:52ch; text-wrap:pretty }
+.story :is(.pin > div,.narration,.school-story .wrap,.student-story > div) > small { font-size:var(--control); color:#fe9574; letter-spacing:.03em }
+.story figcaption { color:var(--muted); font-size:var(--control); font-weight:var(--medium) }
+.story [tabindex="-1"]:focus { outline:none }
+.philosophy { min-height:92svh; display:grid; align-content:center; padding-block:var(--space); justify-items:center; text-align:center }
+.philosophy h2 { max-width:18ch; background:linear-gradient(112deg,#fff 38%,#64626e 60%) calc((1 - var(--p))*100%) center / 230% 100%; background-clip:text; -webkit-text-fill-color:transparent }
+.philosophy p { margin-top:18px; transform:translateY(calc((1 - var(--p))*42px)) }
+.sequence { height:235svh; position:relative }
+.pin { position:sticky; top:var(--head); height:calc(100svh - var(--head)); display:grid; align-content:center }
+.trade-story,.education-story,.student-story { display:grid; grid-template-columns:37% minmax(0,1fr); align-items:center; gap:7% }
+.trade-story { --title:clamp(36px,3.8vw,72px); perspective:1700px }
+.chapters { margin-top:40px }
+.chapters button { display:block; text-align:left; width:100%; padding:16px 0 16px 22px; border-left:2px solid var(--line2); color:var(--muted) }
+.chapters b { font-size:var(--metric); letter-spacing:-.035em }
+.chapters button[aria-pressed=true] { border-color:var(--accent); color:white }
+.chapters span { display:block; color:var(--dim); margin-top:10px; max-width:42ch; font-size:clamp(14px,1.1vw,18px) }
+.demo-terminal { background:linear-gradient(130deg,#201e29,#101016 68%); padding:var(--pad); border:1px solid var(--line2); border-radius:var(--lg); box-shadow:0 40px 130px #71307538; transform:rotateY(calc(-8deg + var(--p)*10deg)) translateY(calc(25px - var(--p)*45px)); position:relative }
+.demo-terminal figcaption { margin-bottom:26px }
+.demo-terminal .instrument-summary { padding-bottom:16px; margin-bottom:14px }
+.demo-terminal .instrument-summary .emblem { width:48px }
+.demo-terminal .instrument-summary :is(h1,b) { font-size:clamp(20px,1.8vw,32px) }
+.demo-terminal .tickerchart,.demo-order { height:clamp(215px,29vh,420px); margin-block:18px 24px }
+.demo-terminal .tickerchart svg { clip-path:inset(0 calc(max(0,.84 - var(--p)*10)*100%) 0 0) }
+.demo-terminal > .btn { margin-left:auto }
+.demo-order { display:grid; align-content:center; gap:18px }
+.result-bar { background:var(--violet); height:7px; border-radius:14px; overflow:hidden }
+.result-bar i { display:block; width:3.074%; height:100%; background:var(--ember) }
+.capital-story,.school-story,.closing { background:radial-gradient(ellipse at 50% 50%,#3c182431,transparent 71%) }
+.capital-story .pin { display:flex; flex-direction:column; justify-content:center; gap:clamp(18px,4vh,58px) }
+.capital-story .pin > div,.school-story .wrap,.connections { text-align:center }
+.capital-story .pin > div > p,.school-story .wrap > p,.connections > p { margin:auto }
+.capital-story .account { padding-bottom:24px; background:radial-gradient(ellipse 32% 53% at 81% 59%,#94183052,transparent 82%); transform:scale(calc(.91 + min(var(--p),.5)*.18)) }
+.capital-story figcaption { text-align:center }
+.capital-story .landscape { clip-path:inset(0 calc(max(0,.86 - var(--p)*4)*100%) 0 0) }
+.education-story { padding-block:var(--space); grid-template-columns:42% 48%; gap:10%; overflow:clip }
+.narration .segments { margin-top:32px }
+.book-stack { position:relative; margin:66px 10px 0 50px; isolation:isolate; transform:translateY(calc(80px - var(--p)*80px)) }
+.book-stack > div { position:absolute; inset:0; transform:translate(calc(-22% + var(--p)*10%),-60px) rotate(calc(-16deg + var(--p)*10deg)); z-index:-1; opacity:.72 }
+.book-stack article { border-radius:var(--lg); background:var(--surface); border:1px solid var(--line2); overflow:hidden; box-shadow:var(--shadow) }
+.book-stack article .cover { border-radius:0 }
+.book-stack .cover { min-height:210px }
+.book-stack .prose { padding:var(--pad); font-size:15px; line-height:1.6 }
+.book-stack .prose h2,.book-stack .prose section:not(:first-of-type) { display:none }
+.student-story { padding-block:var(--space); grid-template-columns:51% 42%; border-top:1px solid var(--line) }
+.story ol { list-style:none; margin:0; padding:0 }
+.student-story ol { position:relative }
+.student-story ol::before { content:''; position:absolute; left:23px; width:2px; height:78%; background:linear-gradient(var(--ember),var(--accent),var(--violet)); transform-origin:top; transform:scaleY(var(--p)) }
+.student-story li { display:flex; gap:24px; position:relative }
+.student-story li + li { margin-top:48px }
+.student-story li > svg, .network > div > svg { padding:12px; font-size:48px; background:#221a24; color:#ff9673; border:1px solid #ffc8a92a; border-radius:14px }
+.story li h3,.network h3 { font-size:var(--section); font-weight:560 }
+.story li p,.network p { margin-top:10px; color:var(--dim); font-size:clamp(15px,1.17vw,19px); line-height:1.55 }
+.school-story { background:radial-gradient(ellipse at 50% 76%,#361e554a,transparent 70%); padding:90px 0 var(--space); overflow:clip }
+.school-story .btn { margin:25px auto 50px }
+.school-story figure { perspective:1400px; max-width:1300px; margin:auto }
+.school-demo { display:grid; grid-template-columns:1.12fr 1fr; gap:var(--gap); align-items:center; text-align:left; margin-top:18px; transform:rotateX(calc(16deg - var(--p)*16deg)) translateY(calc(85px - var(--p)*85px)) }
+.school-demo .tscroll { padding:12px; background:var(--surface); border-radius:var(--radius); border:1px solid var(--line); cursor:pointer }
+.school-demo .card { box-shadow:var(--shadow) }
+.school-demo .school-stats { margin-bottom:0; padding-bottom:0; border-bottom:none }
+.connections { padding-block:var(--space); overflow:clip }
+.network { position:relative; display:flex; justify-content:space-between; margin-block:55px; align-items:center; min-height:290px; isolation:isolate }
+.network > svg { position:absolute; inset:0; width:100%; height:100%; z-index:-1; stroke-dasharray:1; stroke-dashoffset:calc(1 - var(--p)); opacity:.8 }
+.network > div { padding:30px 12px; width:24%; border-radius:50%; background:radial-gradient(ellipse,#0c0b10 45%,transparent 73%) }
+.network h3 { margin-top:10px }
+.start { padding-block:70px var(--space); border-top:1px solid var(--line); --title:clamp(42px,4.3vw,82px) }
+.start ol { display:grid; grid-template-columns:repeat(3,1fr); gap:5%; margin-top:64px }
+.start li { display:grid; align-content:start; position:relative }
+.start li span { font:500 18px var(--mono); color:#ff8556; display:flex; align-items:center; gap:14px; margin-bottom:20px }
+.start li span::after { content:''; flex:1; height:1px; background:linear-gradient(90deg,#ff775c85,var(--line)) }
+.closing { min-height:80svh; padding:120px 5% 160px; display:grid; justify-items:center; align-content:center; position:relative; text-align:center; isolation:isolate; overflow:clip }
+.closing > svg { position:absolute; inset:0; width:100%; height:100%; z-index:-1; mask-image:radial-gradient(ellipse,transparent 35%,#000 73%) }
+.closing .right { margin-top:16px; justify-content:center }
+.closing .btn { padding:15px 23px; font-size:15px }
+.story footer { padding-block:30px; border-top:1px solid var(--line) }
+@media(max-width:960px),(max-height:700px),(prefers-reduced-motion:reduce) {
+  .sequence,.pin { position:relative; height:auto; top:auto }
+  .sequence { padding-block:80px }
+  .demo-terminal,.capital-story .account,.school-demo,.book-stack { transform:none }
+  .demo-terminal .tickerchart svg,.capital-story .landscape { clip-path:none }
+}
+@media(max-width:960px) {
+  .trade-story,.education-story,.student-story,.school-demo { grid-template-columns:minmax(0,1fr); gap:42px }
+  .capital-story .pin { display:block }
+  .book-stack { margin:60px 0 0 7% }
+  .school-demo .tscroll { padding:2px }
+  .connections { padding-block:70px }
+  .network { margin-block:25px }
+  .network > div { width:32% }
+}
+@media(max-width:600px) {
+  .story,.trade-story,.start { --title:clamp(33px,9vw,46px); --body:16px; --space:78px }
+  .philosophy { min-height:72svh }
+  .demo-terminal { padding:16px }
+  .demo-terminal .quote-values { width:100% }
+  .demo-terminal .tickerchart { height:190px }
+  .demo-terminal .instrument-summary .emblem { width:39px }
+  .chapters { margin-top:24px }
+  .narration .segments button { font-size:12px; padding:0 8px }
+  .story .cover { min-height:180px }
+  .network { display:grid; justify-content:center; gap:32px }
+  .network > div { width:100%; padding:16px; background:var(--canvas) }
+  .network > svg { inset:50% auto auto 50%; width:560px; height:260px; transform:translate(-50%,-50%) rotate(90deg) }
+  .start ol { grid-template-columns:1fr; gap:32px; margin-top:32px }
+  .closing { min-height:72svh }
+  .closing .right { flex-direction:column }
+  .closing .btn { width:100% }
+}

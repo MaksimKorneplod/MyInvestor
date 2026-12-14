@@ -50,7 +50,8 @@ return PATHS[name]
 export function Logo() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="url(#flameGrad)" d="M13 2c.4 3 3.9 5.3 4.8 8.5.3 1 .5 2 .5 3A6.3 6.3 0 0 1 12 20a6.3 6.3 0 0 1-6.3-6.5c0-2.3 1.1-4 2.5-5.8.5 1.5 1.4 2.4 1.9 2.9C10.3 7.4 11.2 4.7 13 2z" />
+      <path fill="currentColor" d="M3 19V9l3 2v8zm5 0v-6l4 2.5 4-5.5V19h-3v-1.6l-1 1.4-1-.7v.9zm10 0V7.2L21 3v16z" />
+      <path fill="none" stroke="currentColor" strokeWidth="1.25" d="m3.3 6.4 8.5 5.2L18 3" />
     </svg>
   )
 }
