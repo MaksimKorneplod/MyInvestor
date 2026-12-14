@@ -145,3 +145,8 @@ export function submitTrade(side, isin, quantity, token) {
 export function createSchoolStudent(student, token) {
   return api('/api/v1/schools/students', { method: 'POST', body: student, token })
 }
+
+export function studentRating({ limit, offset }, token) {
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) })
+  return api(`/api/v1/rating?${params}`, { token })
+}

@@ -1005,6 +1005,106 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /api/v1/rating:
+    get:
+      operationId: getSchoolRating
+      summary: Rank students of the authenticated student's school
+      description: >
+        The school comes from the bearer session. There is no school parameter.
+        Each total is cash in rubles (student balance in kopecks divided by 100)
+        plus share quantity times the TQBR LAST price in rubles per share.
+        A missing LAST or an unknown ISIN fails the request. Zero and the average
+        purchase price are not substituted. place is the rank in the full school
+        list before limit and offset. Equal totals receive adjacent places.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Page size (default 50). A non-integer or a value below 1 returns 400. Values above 100 are capped at 100.
+          schema:
+            type: integer
+            minimum: 1
+            default: 50
+            maximum: 100
+        - name: offset
+          in: query
+          required: false
+          description: How many ranked students to skip (default 0). A non-integer or a negative value returns 400.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: One page of the school rating. totals are decimal ruble strings.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, limit, offset]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [place, login, totalRubles, current]
+                      properties:
+                        place:
+                          type: integer
+                          minimum: 1
+                          description: Rank in the full sorted school list, starting at 1.
+                        login:
+                          type: string
+                        totalRubles:
+                          type: string
+                          example: "1500.25"
+                        current:
+                          type: boolean
+                          description: True only for the student whose session called the API.
+                  total:
+                    type: integer
+                    description: Number of students in the session school before paging.
+                  limit:
+                    type: integer
+                  offset:
+                    type: integer
+              example:
+                items:
+                  - place: 1
+                    login: anna
+                    totalRubles: "1500.25"
+                    current: true
+                total: 12
+                limit: 50
+                offset: 0
+        '400':
+          description: Invalid limit or offset.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: invalid limit parameter
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '502':
+          description: Invalid market data response.
+        '503':
+          description: A position has no usable market price, or MOEX is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteError'
+              example:
+                error: market_unavailable
+                message: Market price unavailable.
+        '504':
+          description: The market data timeout was exceeded.
+
   /api/v1/logout:
     post:
       operationId: logout

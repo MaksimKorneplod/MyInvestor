@@ -7,6 +7,8 @@ function errorText(error) {
 
 export function useStudentAccount(token, onExpired, autoRefresh) {
   const [portfolio, setPortfolio] = useState(null)
+  // Only observations from this mounted account. Never persist or backfill valuations.
+  const [observations, setObservations] = useState([])
   const [home, setHome] = useState(null)
   const [favorites, setFavorites] = useState(null)
   const [errors, setErrors] = useState({})
@@ -29,6 +31,10 @@ export function useStudentAccount(token, onExpired, autoRefresh) {
       const result = await studentPortfolio(token)
       if (!active.current || request !== portfolioRequest.current) return false
       setPortfolio(result)
+      const time = Date.now()
+      setObservations(previous => result.total_value == null ? [] : [
+        ...previous.filter(p => p.time < time).slice(-719), { time, value: Number(result.total_value) },
+      ])
       setErrors(value => ({ ...value, portfolio: '' }))
       return true
     } catch (error) {
@@ -128,5 +134,5 @@ export function useStudentAccount(token, onExpired, autoRefresh) {
     }
   }
 
-  return { portfolio, home, favorites, errors, trading, savingFavorite, refresh, toggleFavorite, trade }
+  return { portfolio, observations, home, favorites, errors, trading, savingFavorite, refresh, toggleFavorite, trade }
 }

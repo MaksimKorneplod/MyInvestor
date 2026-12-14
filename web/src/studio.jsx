@@ -1,7 +1,7 @@
 import { notify } from './notifications'
 import { createContext, useContext, useEffect, useState } from 'react'
 import { loadNews } from './live'
-import { LESSONS, MOCK_NEWS, uid } from './mock'
+import { LESSONS, uid } from './mock'
 import { useStudentAccount } from './studentAccount'
 
 const StudioContext = createContext(null)
@@ -26,8 +26,8 @@ function loadPreferences(email) {
 export function StudioProvider({ session, onExpired, children }) {
   const [prefs, setPrefs] = useState(() => loadPreferences(session.email))
   const [model, setModel] = useState({
-    page: 'home', drawer: null, dd: null, sideOpen: false, query: '', searchIdx: -1,
-    ticker: '', tickerName: '', isin: '', refreshVersion: 0, news: MOCK_NEWS, notif: [], toasts: [],
+    page: 'home', drawer: null,
+    ticker: '', tickerName: '', isin: '', refreshVersion: 0, news: [], newsLoading: true, notif: [],
   })
   const student = useStudentAccount(session.role === 'student' ? session.accessToken : null, onExpired, prefs.settings.autoTick)
   const xp = LESSONS.filter(lesson => prefs.lessons.includes(lesson.id)).reduce((sum, lesson) => sum + lesson.xp, 0)
@@ -55,13 +55,13 @@ export function StudioProvider({ session, onExpired, children }) {
   useEffect(() => {
     if (session.role !== 'student') return
     let active = true
-    loadNews().then(news => { if (active) update({ news }) })
+    loadNews().then(news => { if (active) update({ news: news || [], newsLoading: false, newsError: !news }) })
     return () => { active = false }
   }, [session.role])
 
   function navigate(page) {
-    update({ page, drawer: null, dd: null, sideOpen: false })
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    update({ page, drawer: null })
+    window.scrollTo({ top: 0, behavior: 'instant' })
   }
 
 
@@ -70,23 +70,17 @@ export function StudioProvider({ session, onExpired, children }) {
     openMarket() { navigate('market') },
     closeTicker() { navigate('market') },
     openTicker(ticker, tickerName = '', isin = '') {
-      update({ page: 'ticker', ticker, tickerName, isin, drawer: null, dd: null, query: '', sideOpen: false })
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      update({ page: 'ticker', ticker, tickerName, isin, drawer: null })
+      window.scrollTo({ top: 0, behavior: 'instant' })
     },
     openNews(id) { update({ drawer: { type: 'news', id: Number(id) } }) },
     openNewsList() { navigate('news') },
     closeDrawer() { update({ drawer: null }) },
-    toggleSide() { setModel(m => ({ ...m, sideOpen: !m.sideOpen })) },
-    closeSide() { update({ sideOpen: false }) },
-    setQuery(query) { update({ query, searchIdx: -1, dd: query.trim() ? 'search' : null }) },
-    moveSearch(dir) { setModel(m => ({ ...m, searchIdx: m.searchIdx + dir })) },
-    toggleDD(name) { setModel(m => ({ ...m, dd: m.dd === name ? null : name })) },
-    closeDD() { update({ dd: null }) },
     readAll() { setModel(m => ({ ...m, notif: m.notif.map(note => ({ ...note, read: true })) })) },
     openNotif(id) {
       setModel(m => {
         const note = m.notif.find(item => item.id === id)
-        return { ...m, dd: null, drawer: note ? { type: 'lesson', id: note.lesson } : m.drawer,
+        return { ...m, drawer: note ? { type: 'lesson', id: note.lesson } : m.drawer,
           notif: m.notif.map(item => item.id === id ? { ...item, read: true } : item) }
       })
     },
@@ -96,7 +90,7 @@ export function StudioProvider({ session, onExpired, children }) {
         notify('Сначала пройдите предыдущий урок.', 'warn')
         return
       }
-      update({ drawer: { type: 'lesson', id }, dd: null, query: '' })
+      update({ drawer: { type: 'lesson', id } })
     },
     finishLesson(id) {
       const lesson = LESSONS.find(item => item.id === id)

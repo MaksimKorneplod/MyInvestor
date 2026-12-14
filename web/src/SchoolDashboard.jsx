@@ -2,39 +2,14 @@ import { ErrorNotice, notify } from './notifications'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, createSchoolStudent, schoolStudent, schoolStudentReport, schoolStudents, updateSchoolStudentAccess } from './api'
 import { Icon } from './icons'
+import { Roster, StudentOverview, formatDate, formatDateTime } from './design/SchoolOverview'
+import { Heading, Loading, Empty } from './design/UI'
 
 const PAGE_SIZE = 25
-const currency = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 2 })
-const dateTime = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })
-const date = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeZone: 'UTC' })
-
-function formatCurrency(minorUnits) {
-  return currency.format((Number(minorUnits) || 0) / 100)
-}
-
-function formatDate(value) {
-  if (!value) return '—'
-  const parsed = new Date(value)
-  return Number.isNaN(parsed.getTime()) ? value : date.format(parsed)
-}
-
-function formatDateTime(value) {
-  if (!value) return 'Нет сделок'
-  const parsed = new Date(value)
-  return Number.isNaN(parsed.getTime()) ? value : dateTime.format(parsed)
-}
-
 function errorText(error) {
   if (error instanceof ApiError && error.status === 401) return 'Сессия школы завершилась. Войдите снова.'
   if (error instanceof ApiError && error.status === 403) return 'У этой школы нет доступа к данным ученика.'
-  return error?.message || 'Не удалось выполнить запрос'
-}
-
-function Status({ suspended, expirationDate }) {
-  const expired = expirationDate && new Date(`${expirationDate}T23:59:59Z`) < new Date()
-  const text = suspended ? 'Приостановлен' : expired ? 'Срок истёк' : 'Активен'
-  const style = suspended || expired ? 'school-status off' : 'school-status on'
-  return <span className={style}>{text}</span>
+  return error?.status === 0 ? 'Нет соединения с сервером.' : 'Не удалось выполнить запрос. Проверьте данные и повторите попытку.'
 }
 
 export default function SchoolDashboard({ token, compactRows = false }) {
@@ -88,6 +63,7 @@ export default function SchoolDashboard({ token, compactRows = false }) {
     schoolStudent(selectedId, token)
       .then(student => {
         if (!active) return
+        setAccessMessage('')
         setDetail(student)
         setAccessDate(student.expirationDate || '')
       })
@@ -99,6 +75,7 @@ export default function SchoolDashboard({ token, compactRows = false }) {
   function search(event) {
     event.preventDefault()
     setOffset(0)
+    setListVersion(n => n+1)
     setQuery(queryInput.trim())
   }
 
@@ -171,18 +148,14 @@ export default function SchoolDashboard({ token, compactRows = false }) {
 
   return (
     <>
-      <div className="pagehead enter">
-        <h1>Ученики</h1>
-        <div className="right">
+      <Heading title="Ученики" sub="Портфели, сделки и доступ к симулятору">
           <button type="button" className="btn btn-brand btn-sm" aria-expanded={showRegistration} onClick={() => setShowRegistration(true)}>
             <Icon name="plus" /> Добавить ученика
           </button>
           <button className="btn btn-ghost btn-sm" onClick={exportReport} disabled={exporting}>
             <Icon name="download" /> {exporting ? 'Готовим отчёт…' : 'Экспорт CSV'}
           </button>
-        </div>
-        <span className="sub">Список учеников, портфели и управление сроком доступа</span>
-      </div>
+      </Heading>
       {showRegistration && <StudentRegistration token={token} onClose={() => setShowRegistration(false)} onCreated={student => {
         setQueryInput(student.login)
         setQuery(student.login)
@@ -199,36 +172,13 @@ export default function SchoolDashboard({ token, compactRows = false }) {
             <button type="submit" className="btn btn-brand btn-sm">Найти</button>
           </form>
           {listError && <ErrorNotice message={listError} />}
-          {loadingList ? <div className="school-empty">Загружаем список…</div> : items.length ? (
+          {loadingList ? <Loading label="Загружаем учеников"/> : listError ? <Empty title="Список не загружен" retry={() => setListVersion(n => n+1)}/> : items.length ? (
             <>
               <div className="tscroll">
-                <table className="school-table">
-                  <thead><tr><th>Ученик</th><th>Доступ до</th><th>Статус</th></tr></thead>
-                  <tbody>
-                    {items.map(student => (
-                      <tr
-                        key={student.studentId}
-                        className={student.studentId === selectedId ? 'selected' : ''}
-                        tabIndex={0}
-                        aria-label={`Открыть профиль ученика ${student.login || student.email}`}
-                        onClick={() => setSelectedId(student.studentId)}
-                        onKeyDown={event => {
-                          if (event.key === 'Enter' || event.key === ' ') {
-                            event.preventDefault()
-                            setSelectedId(student.studentId)
-                          }
-                        }}
-                      >
-                        <td><div className="school-student-link"><b>{student.login || student.email}</b><small>{student.email}</small></div></td>
-                        <td>{formatDate(student.expirationDate)}</td>
-                        <td><Status suspended={student.suspended} expirationDate={student.expirationDate} /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <Roster items={items} selectedId={selectedId} setSelectedId={savingAccess ? undefined : setSelectedId}/>
               </div>
               <div className="school-pagination">
-                <span>{total} учеников · страница {pageNumber} из {pageCount}</span>
+                <span>Всего {total} · страница {pageNumber} из {pageCount}</span>
                 <div>
                   <button className="btn btn-ghost btn-sm" disabled={offset === 0 || loadingList} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>Назад</button>
                   <button className="btn btn-ghost btn-sm" disabled={offset + PAGE_SIZE >= total || loadingList} onClick={() => setOffset(offset + PAGE_SIZE)}>Далее</button>
@@ -244,16 +194,7 @@ export default function SchoolDashboard({ token, compactRows = false }) {
               : detailError ? <ErrorNotice message={detailError} />
                 : detail && <>
                   <div className="card enter">
-                    <div className="school-profile-head">
-                      <div><h2>{detail.login || detail.email}</h2><p>{detail.email}</p></div>
-                      <Status suspended={detail.suspended} expirationDate={detail.expirationDate} />
-                    </div>
-                    <div className="school-stats">
-                      <div><small>Баланс счёта</small><b>{formatCurrency(detail.balanceMinorUnits)}</b></div>
-                      <div><small>Позиций</small><b>{detail.positionsCount}</b></div>
-                      <div><small>Сделок</small><b>{detail.tradesCount}</b></div>
-                      <div><small>Последняя сделка</small><b>{formatDateTime(detail.lastTradeAt)}</b></div>
-                    </div>
+                    <StudentOverview detail={detail}/>
                     <div className="school-access">
                       <h3>Доступ</h3>
                       <p>Период обучения: {formatDate(detail.entryDate)} — {formatDate(detail.expirationDate)}</p>

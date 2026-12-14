@@ -1,0 +1,74 @@
+.school-layout,.school-registration-fields,.setgrid { display:grid; gap:var(--gap); grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start }
+.school-layout { grid-template-columns:minmax(0,1fr) minmax(0,1.05fr) }
+.school-detail,.school-registration,.school-registration form,.school-access { display:grid; min-width:0; gap:18px }
+.school-roster { padding:0; background:none; overflow:hidden }
+.school-search,.school-pagination,.school-pagination > div,.school-profile-head,.school-access-controls,.mactions,.roster-name { display:flex; gap:10px; align-items:center }
+.school-search,.school-pagination { padding:16px }
+.school-search { position:relative }
+.school-search > svg { position:absolute; left:31px; font-size:18px; color:var(--dim) }
+.school-search input { padding-left:42px }
+.school-pagination,.school-language { color:var(--dim); font-size:var(--control); flex-wrap:wrap; justify-content:space-between }
+.school-table { font-size:var(--control) }
+.school-table td,.school-table th { padding:13px clamp(8px,1vw,18px) }
+.school-table th { background:#ffffff04 }
+.school-roster tr[tabindex] { cursor:pointer; outline-offset:-2px }
+.school-table .selected { background:#ffffff0b; box-shadow:inset 3px 0 var(--accent) }
+.school-table .selected:hover { background:#ffffff10 }
+.school-student-link { display:grid; max-width:clamp(128px,14vw,275px) }
+.school-student-link > * { text-overflow:ellipsis; overflow:hidden }
+.school-student-link b { font-size:15px; font-weight:550 }
+.roster-name .avatar { background:var(--raised); border-color:var(--line2); color:var(--dim) }
+.compact-rows td { padding-block:6px }
+.compact-rows .avatar { display:none }
+.school-status { display:inline-flex; align-items:center; gap:6px; font-size:var(--meta); color:var(--dim) }
+.school-status::before { content:''; width:7px; height:7px; background:var(--up); border-radius:50% }
+.school-status.off::before { background:var(--gold) }
+.school-profile-head { flex-wrap:wrap; gap:14px }
+.school-profile-head > div { flex:1; overflow-wrap:anywhere; min-width:130px }
+.school-profile-head .avatar { width:52px; height:52px; font-size:18px }
+.school-detail p,.school-profile-head p,.school-registration p { color:var(--dim); font-size:14px; margin-top:5px }
+.school-stats { display:grid; grid-template-columns:1.6fr 1fr 1fr; gap:18px; padding-block:22px; border-block:1px solid var(--line); margin-block:22px }
+.school-stats b { display:block; font-size:var(--metric); font-weight:550; letter-spacing:-.03em }
+.school-stats > div:last-child { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:baseline; gap:10px }
+.school-stats > div:last-child b { font-size:14px }
+.school-access { gap:8px }
+.school-access-controls { flex-wrap:wrap; margin-top:8px }
+.school-access-controls input { width:auto; flex:auto }
+.school-access-controls button { min-height:42px }
+.school-access .school-feedback { color:var(--up) }
+.school-registration { background:var(--light),var(--surface); margin-bottom:var(--gap) }
+.school-registration-fields { grid-template-columns:repeat(3,minmax(0,1fr)) }
+.mactions { justify-content:end; flex-wrap:wrap }
+.school-empty { display:grid; align-content:center; text-align:center; justify-items:center; gap:10px; min-height:248px; color:var(--dim); padding:22px }
+.school-empty svg { font-size:35px; color:var(--violet) }
+.school-empty b { color:white; font-size:20px }
+.school-empty.compact { min-height:70px }
+.school-data-card { padding:0; overflow:hidden }
+.school-data-card h3 { padding:18px 22px }
+.school-data-card tr:last-child td { border-bottom:none }
+.setgrid,.school-settings-grid { margin-top:26px }
+.school-settings-grid { max-width:790px }
+.setrow { display:grid; grid-template-columns:24px minmax(0,1fr) auto; gap:16px; padding:24px 0; align-items:center; border-bottom:1px solid var(--line) }
+.setrow:last-child { border:0; padding-bottom:0 }
+.setrow .si { font-size:21px; color:var(--dim) }
+.setrow p { color:var(--muted); font-size:14px; margin-top:4px; max-width:46ch }
+.setrow select { font-size:var(--control); width:170px }
+.switch { display:block; background:#39393f; width:46px; height:26px; border-radius:20px; padding:3px }
+.switch::before { content:''; display:block; height:20px; width:20px; border-radius:50%; background:white; transition:transform var(--fast) }
+.switch[aria-checked=true] { background:var(--fire) }
+.switch[aria-checked=true]::before { transform:translateX(20px) }
+.palpreview { display:flex; gap:5px; margin-top:8px }
+.palpreview i { width:32px; height:5px; border-radius:5px }
+@media(max-width:1150px) {
+  .school-layout,.setgrid { grid-template-columns:100% }
+  .school-roster .tscroll { max-height:430px }
+  .school-student-link { max-width:40vw }
+}
+@media(max-width:760px) {
+  .school-registration-fields { grid-template-columns:100% }
+  .school-stats { grid-template-columns:1fr 1fr }
+  .school-stats > div:first-child { grid-column:1/-1 }
+  .setrow:has(select) .sc { grid-column:2/-1 }
+  .school-table .avatar { display:none }
+  .school-pagination { gap:12px }
+}

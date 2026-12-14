@@ -1,4 +1,5 @@
 import { ErrorNotice } from './notifications'
+import { Heading } from './design/UI'
 import { Icon } from './icons'
 
 function SettingRow({ icon, title, description, control }) {
@@ -14,10 +15,7 @@ function SettingRow({ icon, title, description, control }) {
 export default function SchoolSettings({ preferences, onChange, error }) {
   return (
     <>
-      <div className="pagehead enter">
-        <h1>Настройки</h1>
-        <span className="sub">Настройки отображения сохраняются в этом браузере для аккаунта школы</span>
-      </div>
+      <Heading title="Настройки" sub="Настройки школы сохраняются в этом браузере."/>
       {error && <ErrorNotice message={error} />}
       <div className="school-settings-grid enter">
         <section className="card">
