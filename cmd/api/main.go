@@ -110,6 +110,8 @@ func main() {
 
 	portfolio := service.Portfolio{Store: tradeStore, Catalog: instrumentCatalog, Quotes: quotesService}
 	mux.Handle("GET /api/v1/student/portfolio", handler.StudentAuth(studentStore, handler.Portfolio(portfolio.Get)))
+	rating := service.Rating{Store: studentStore, Catalog: instrumentCatalog, Quotes: quotesService}
+	mux.Handle("GET /api/v1/rating", handler.StudentAuth(studentStore, handler.Rating(rating.Page)))
 
 	port := cfg.HTTPAddr
 	server := &http.Server{
