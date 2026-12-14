@@ -292,7 +292,6 @@ function StudentRegistration({ token, onClose, onCreated }) {
   const [details, setDetails] = useState({ login: '', email: '', expirationDate: '' })
   const [created, setCreated] = useState(null)
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
   const [copyMessage, setCopyMessage] = useState('')
   const lock = useRef(false)
   const update = (key, value) => setDetails(current => ({ ...current, [key]: value }))
@@ -303,18 +302,17 @@ function StudentRegistration({ token, onClose, onCreated }) {
     const login = details.login.trim()
     const email = details.email.trim()
     if (!login || !email || !details.expirationDate) {
-      setError('Заполните логин, почту и срок доступа.')
+      notify('Заполните логин, почту и срок доступа.')
       return
     }
     lock.current = true
     setSaving(true)
-    setError('')
     try {
       const result = await createSchoolStudent({ ...details, login, email }, token)
       setCreated(result)
       onCreated(result)
     } catch (err) {
-      setError(err.status === 409
+      notify(err.status === 409
         ? 'Этот логин или email уже используется.'
         : !err.status || err.status >= 500
           ? 'Сервер не подтвердил создание. Проверьте список учеников перед повтором.'
@@ -350,7 +348,6 @@ function StudentRegistration({ token, onClose, onCreated }) {
         <label>Почта<span className="minput"><input required type="email" maxLength={254} autoComplete="off" value={details.email} onChange={event => update('email', event.target.value)} /></span></label>
         <label>Доступ до включительно<span className="minput"><input required type="date" min={minimumDate} value={details.expirationDate} onChange={event => update('expirationDate', event.target.value)} /></span></label>
       </div>
-      {error && <ErrorNotice message={error} />}
       <div className="mactions"><button className="btn btn-ghost" type="button" disabled={saving} onClick={onClose}>Закрыть</button>
         <button className="btn btn-brand" type="submit" disabled={saving}>{saving ? 'Создаём…' : 'Создать ученика'}</button></div>
     </form>}

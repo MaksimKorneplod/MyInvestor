@@ -1,4 +1,4 @@
-import { ErrorNotice } from '../notifications'
+import { notify } from '../notifications'
 import { useState } from 'react'
 import { ApiError, loginSchool, loginStudent, registerSchool } from '../api'
 import { sessionFromLogin } from '../session'
@@ -27,8 +27,6 @@ export default function AuthPage({ onAuthenticated }) {
   const [schoolMode, setSchoolMode] = useState('login')
   const [pending, setPending] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [schoolErr, setSchoolErr] = useState('')
-  const [studentErr, setStudentErr] = useState('')
   const [school, setSchool] = useState({ login: '', email: '', password: '', confirmPassword: '' })
   const [student, setStudent] = useState({ email: '', password: '' })
 
@@ -39,20 +37,19 @@ export default function AuthPage({ onAuthenticated }) {
 
   async function onSchool(e) {
     e.preventDefault()
-    setSchoolErr('')
     const email = school.email.trim().toLowerCase()
     const login = school.login.trim()
     if (schoolMode === 'register') {
-      if (!login || [...login].length > 50) { setSchoolErr('Логин обязателен, до 50 символов'); return }
-      if (!EMAIL.test(email) || email.length > 254) { setSchoolErr('Проверьте email'); return }
-      if (passwordBytes(school.password) < 8) { setSchoolErr('Пароль должен содержать не менее 8 символов'); return }
-      if (passwordBytes(school.password) > 1024) { setSchoolErr('Пароль слишком длинный. Сократите его'); return }
-      if (school.password !== school.confirmPassword) { setSchoolErr('Пароли не совпадают'); return }
+      if (!login || [...login].length > 50) { notify('Логин обязателен, до 50 символов'); return }
+      if (!EMAIL.test(email) || email.length > 254) { notify('Проверьте email'); return }
+      if (passwordBytes(school.password) < 8) { notify('Пароль должен содержать не менее 8 символов'); return }
+      if (passwordBytes(school.password) > 1024) { notify('Пароль слишком длинный. Сократите его'); return }
+      if (school.password !== school.confirmPassword) { notify('Пароли не совпадают'); return }
       setPending('school')
       try {
         await registerSchool(login, email, school.password)
       } catch (err) {
-        setSchoolErr(authMessage(err, 'Не удалось создать площадку'))
+        notify(authMessage(err, 'Не удалось создать площадку'))
         setPending('')
         return
       }
@@ -62,32 +59,31 @@ export default function AuthPage({ onAuthenticated }) {
       } catch {
         setSchoolMode('login')
         setSchool(s => ({ ...s, password: '', confirmPassword: '' }))
-        setSchoolErr('Площадка создана. Войдите с этим email')
+        notify('Площадка создана. Войдите с этим email', 'info')
       } finally { setPending('') }
       return
     }
-    if (!EMAIL.test(email)) { setSchoolErr('Проверьте email'); return }
-    if (!school.password) { setSchoolErr('Введите пароль'); return }
+    if (!EMAIL.test(email)) { notify('Проверьте email'); return }
+    if (!school.password) { notify('Введите пароль'); return }
     setPending('school')
     try {
       const payload = await loginSchool(email, school.password)
       open(sessionFromLogin('school', { email }, payload))
     } catch (err) {
-      setSchoolErr(authMessage(err, 'Не удалось войти'))
+      notify(authMessage(err, 'Не удалось войти'))
     } finally { setPending('') }
   }
 
   async function onStudent(e) {
     e.preventDefault()
-    setStudentErr('')
     const email = student.email.trim().toLowerCase()
-    if (!EMAIL.test(email) || !student.password) { setStudentErr('Неверный email или пароль'); return }
+    if (!EMAIL.test(email) || !student.password) { notify('Неверный email или пароль'); return }
     setPending('student')
     try {
       const payload = await loginStudent(email, student.password)
       open(sessionFromLogin('student', { email }, payload))
     } catch (err) {
-      setStudentErr(authMessage(err, 'Не удалось войти'))
+      notify(authMessage(err, 'Не удалось войти'))
     } finally { setPending('') }
   }
 
@@ -121,16 +117,16 @@ export default function AuthPage({ onAuthenticated }) {
         <section className="authcard gate enter" style={{ '--d': '.1s' }} aria-label="Вход в MyInvestor">
           <div className="auth-heading"><span>Добро пожаловать</span><p>Войди, чтобы продолжить обучение</p></div>
           <div className="role-switch" role="group" aria-label="Выберите тип аккаунта">
-            <button type="button" className={role === 'student' ? 'on' : ''} aria-pressed={role === 'student'} onClick={() => { setRole('student'); setStudentErr('') }}>Я ученик</button>
-            <button type="button" className={role === 'school' ? 'on' : ''} aria-pressed={role === 'school'} onClick={() => { setRole('school'); setSchoolErr('') }}>Я школа</button>
+            <button type="button" className={role === 'student' ? 'on' : ''} aria-pressed={role === 'student'} onClick={() => { setRole('student') }}>Я ученик</button>
+            <button type="button" className={role === 'school' ? 'on' : ''} aria-pressed={role === 'school'} onClick={() => { setRole('school') }}>Я школа</button>
           </div>
           {role === 'school' ? (
             <form className="gatecol" onSubmit={onSchool}>
               <h2>{reg ? 'Создать площадку' : 'Вход для школы'}</h2>
               <p className="asub">{reg ? 'Зарегистрируйте площадку, чтобы управлять доступом учеников.' : 'Войдите в кабинет, чтобы управлять учениками.'}</p>
               <div className="gateswitch">
-                <button type="button" className={reg ? '' : 'on'} onClick={() => { setSchoolMode('login'); setSchoolErr('') }}>Вход</button>
-                <button type="button" className={reg ? 'on' : ''} onClick={() => { setSchoolMode('register'); setSchoolErr('') }}>Регистрация</button>
+                <button type="button" className={reg ? '' : 'on'} onClick={() => { setSchoolMode('login') }}>Вход</button>
+                <button type="button" className={reg ? 'on' : ''} onClick={() => { setSchoolMode('register') }}>Регистрация</button>
               </div>
               {reg && (
                 <label className="afield">Логин
@@ -151,7 +147,6 @@ export default function AuthPage({ onAuthenticated }) {
                   <input type="password" value={school.confirmPassword} autoComplete="new-password" placeholder="Введите пароль ещё раз" onChange={e => setSchool({ ...school, confirmPassword: e.target.value })} />
                 </label>
               )}
-              {schoolErr && <ErrorNotice message={schoolErr} />}
               <button className="btn btn-brand" type="submit" disabled={schoolPending}>
                 {schoolPending ? 'Подождите…' : reg ? <><Icon name="check" /> Создать площадку</> : <><Icon name="arrR" /> Войти в кабинет</>}
               </button>
@@ -169,7 +164,6 @@ export default function AuthPage({ onAuthenticated }) {
                   <button type="button" className="password-toggle" aria-label={showPassword ? 'Скрыть пароль' : 'Показать пароль'} onClick={() => setShowPassword(value => !value)}><Icon name="eye" /></button>
                 </span>
               </label>
-              {studentErr && <ErrorNotice message={studentErr} />}
               <button className="btn btn-brand" type="submit" disabled={studentPending}>{studentPending ? 'Входим…' : <><Icon name="arrR" /> Войти</>}</button>
             </form>
           )}
