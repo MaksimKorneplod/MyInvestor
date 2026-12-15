@@ -83,6 +83,7 @@ func main() {
 		handler.StudentRegistration(service.StudentRegistration{Store: repository.StudentStore{Pool: dbPool}})))
 	studentStore := repository.StudentStore{Pool: dbPool}
 	studentLogin := service.StudentLogin{Store: studentStore}
+	mux.Handle("POST /api/v1/student/daily-reward", handler.StudentAuth(studentStore, handler.DailyReward(repository.DailyRewardStore{Pool: dbPool})))
 	mux.HandleFunc("POST /api/v1/logout", handler.Logout(studentStore.RevokeSession))
 	mux.HandleFunc("POST /api/v1/student/login", handler.StudentLogin(studentLogin))
 	feedURL := os.Getenv("RSS_FEED_URL")
