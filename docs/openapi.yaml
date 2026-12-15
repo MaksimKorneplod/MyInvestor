@@ -10,6 +10,37 @@ servers:
   - url: http://localhost:8080
     description: Local development
 paths:
+  /api/v1/student/daily-reward:
+    post:
+      operationId: claimDailyReward
+      summary: Claim the authenticated student's daily reward
+      description: |
+        Awards 100.00 (10000 minor units) at most once per calendar day in
+        Europe/Moscow. A claim on the following day extends the streak; after
+        at least one missed calendar day the next claim starts a streak of one.
+        Concurrent and repeated claims do not award a second time. No body is required.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Claim result; amount is zero if already claimed today.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [awarded, amount, balance, streak, last_claim_date]
+                properties:
+                  awarded: {type: boolean}
+                  amount: {type: integer, format: int64, description: Award in minor units}
+                  balance: {type: integer, format: int64, description: Balance in minor units}
+                  streak: {type: integer, minimum: 1}
+                  last_claim_date: {type: string, format: date, description: Date in Europe/Moscow}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Balance limit reached; no reward is credited.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /api/v1/student/favorites:
     get:
       operationId: listStudentFavorites
