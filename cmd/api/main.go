@@ -105,6 +105,7 @@ func main() {
 	mux.HandleFunc("GET /api/v1/instruments", handler.InstrumentsHandler(instrumentCatalog))
 
 	tradeStore := repository.TradeStore{Pool: dbPool}
+	mux.Handle("GET /api/v1/student/trades", handler.StudentAuth(studentStore, handler.TradeHistory(tradeStore.History)))
 	trading := service.Trading{Catalog: instrumentCatalog, Quotes: quotesService, Store: tradeStore}
 	mux.Handle("POST /api/v1/student/trades/buy", handler.WithTradeDeadline(tradeTimeout, handler.StudentAuth(studentStore, handler.Trade(trading.Buy))))
 	mux.Handle("POST /api/v1/student/trades/sell", handler.WithTradeDeadline(tradeTimeout, handler.StudentAuth(studentStore, handler.Trade(trading.Sell))))

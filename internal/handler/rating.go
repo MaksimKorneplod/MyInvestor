@@ -11,7 +11,7 @@ import (
 
 func Rating(page func(context.Context, string, int, int) (service.RatingPage, error)) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
-		limit, offset, validationError := ratingPageQuery(request)
+		limit, offset, validationError := readPageQuery(request)
 		if validationError != nil {
 			writeJSON(writer, http.StatusBadRequest, map[string]string{"error": validationError.Error()})
 			return
@@ -21,19 +21,19 @@ func Rating(page func(context.Context, string, int, int) (service.RatingPage, er
 	}
 }
 
-func ratingPageQuery(request *http.Request) (int, int, error) {
-	limit, limitError := ratingLimit(request.URL.Query().Get("limit"))
+func readPageQuery(request *http.Request) (int, int, error) {
+	limit, limitError := pageLimit(request.URL.Query().Get("limit"))
 	if limitError != nil {
 		return 0, 0, limitError
 	}
-	offset, offsetError := ratingOffset(request.URL.Query().Get("offset"))
+	offset, offsetError := pageOffset(request.URL.Query().Get("offset"))
 	if offsetError != nil {
 		return 0, 0, offsetError
 	}
 	return limit, offset, nil
 }
 
-func ratingLimit(rawLimit string) (int, error) {
+func pageLimit(rawLimit string) (int, error) {
 	if rawLimit == "" {
 		return 50, nil
 	}
@@ -50,7 +50,7 @@ func ratingLimit(rawLimit string) (int, error) {
 	return limit, nil
 }
 
-func ratingOffset(rawOffset string) (int, error) {
+func pageOffset(rawOffset string) (int, error) {
 	if rawOffset == "" {
 		return 0, nil
 	}
