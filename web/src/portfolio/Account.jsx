@@ -2,14 +2,14 @@ import { useEffect, useMemo, useState } from 'react'
 import { Icon } from '../icons'
 import { Chevron } from '../design/Symbols'
 import { Tabs, Empty, Loading } from '../design/UI'
-import { history } from '../api'
+import { api } from '../api'
 import { PERIODS } from '../format'
 import { fmtK } from '../mock'
 import { useStudio } from '../studio'
 import { ErrorNotice } from '../notifications'
-import { Allocation, EmptyPortfolio } from './Allocation'
+import { Allocation } from './Allocation'
 import { Performance } from './Performance'
-import { amount, mask, rubles, seriesPeriod, valuation, candlesToSeries } from './model'
+import { amount, mask, rubles, seriesPeriod, valuation } from './model'
 import './portfolio.css'
 
 export function Summary({ data, compact, hidden, toggle, details, title = 'Учебный портфель' }) {
@@ -49,29 +49,22 @@ export function Panorama({ data, mode, setMode, hidden, source, sources, onSourc
   </div>
 }
 
-function AccountChart({ data, student, hidden, detailed, refreshVersion }) {
-  const [mode, setMode] = useState(detailed ? 1 : 0)
-  const [selected, setSelected] = useState('')
-  const [period, setPeriod] = useState('month')
+function AccountChart({ data, student, hidden }) {
+  const [mode, setMode] = useState(0)
+  const [period, setPeriod] = useState('day')
   const [response, setResponse] = useState(null)
   const [attempt, retry] = useState(0)
-  const tickers = data.positions.map(p => p.ticker).filter(Boolean)
-  const source = selected === 'session' || tickers.includes(selected) ? selected : tickers[0] || 'session'
-  const session = source === 'session'
-  const sources = [...tickers.map(t => [t,'Цена · ' + t]), ['session','Счёт за сеанс']]
+  const { session, onExpired } = useStudio()
   useEffect(() => {
-    if (mode || session) return
     let active = true
     setResponse(null)
-    history(source, period).then(payload => {
-      if (active) setResponse({ source, period, series:candlesToSeries(payload?.candles) })
-    }).catch(() => { if (active) setResponse({ source, period, error:true }) })
+    api('/api/v1/student/portfolio/history?period=' + period, { token: session.accessToken })
+      .then(result => { if (active) setResponse({ series: result.items.map(p => ({ time: Date.parse(p.time), value: Number(p.value) })) }) })
+      .catch(err => { if (active) { setResponse({ error: true }); if (err.status === 401) onExpired() } })
     return () => { active = false }
-  }, [source,period,mode,session,attempt,refreshVersion])
-  const loaded = response?.source === source && response.period === period
-  return <Panorama {...{data,mode,setMode,hidden,source,sources}} onSource={setSelected}
-    period={session ? 'session' : period} onPeriod={setPeriod} series={session ? student.observations : loaded ? response.series : null}
-    error={!session && loaded && response.error} retry={session ? student.refresh : () => retry(n => n+1)}/>
+  }, [period, attempt, session.accessToken, onExpired, student.observations])
+  return <Panorama {...{data,mode,setMode,hidden,period}} source="portfolio" onPeriod={setPeriod}
+    series={response?.series} error={response?.error} retry={() => retry(n => n + 1)}/>
 }
 
 export function Account({ detailed = false }) {
@@ -88,9 +81,7 @@ export function Account({ detailed = false }) {
         <Summary data={data} compact={!detailed && model.account.settings.compact} hidden={hidden}
           toggle={!detailed ? () => hide(!hidden) : null} title={detailed ? 'Стоимость портфеля' : undefined}
           details={!detailed ? () => actions.nav('portfolio') : null}/>
-        {data.positions.length && data.layers.length ?
-          <AccountChart {...{data,student,hidden,detailed}} refreshVersion={model.refreshVersion}/> :
-          <EmptyPortfolio state={data.positions.length ? 'missing' : 'new'} open={data.positions.length ? actions.tick : actions.openMarket}/>}
+        <AccountChart {...{data,student,hidden}}/>
       </>}
     </div>
   </section>
