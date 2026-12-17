@@ -4,6 +4,7 @@ import { Header } from './design/Header'
 import { Home, Portfolio, Learn, Settings, NewsFeed, Drawers } from './screens'
 import { MarketScreen, TickerPage } from './board'
 import SchoolDashboard from './SchoolDashboard'
+import SchoolCourses from './student/SchoolCourses'
 import Rating from './student/Rating'
 import SchoolSettings from './SchoolSettings'
 import './design/workspace.css'
@@ -56,6 +57,7 @@ function School({ session, ...props }) {
     <Header {...props} session={session} active={active} navigate={navigate}/>
     <main key={active} className="page wrap school appear">
       {active === 'students' ? <SchoolDashboard token={session.accessToken} compactRows={preferences.compactRows}/>
+        : active === 'courses' ? <SchoolCourses session={session} onExpired={props.onExpired}/>
         : <SchoolSettings preferences={preferences} onChange={updatePreferences} error={preferencesError}/>}
     </main>
   </>
