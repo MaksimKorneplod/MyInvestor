@@ -7,7 +7,7 @@ function errorText(error) {
 
 export function useStudentAccount(token, onExpired, autoRefresh) {
   const [portfolio, setPortfolio] = useState(null)
-  // Only observations from this mounted account. Never persist or backfill valuations.
+  // Observe total portfolio value during this session; historical valuations are not provided.
   const [observations, setObservations] = useState([])
   const [home, setHome] = useState(null)
   const [favorites, setFavorites] = useState(null)

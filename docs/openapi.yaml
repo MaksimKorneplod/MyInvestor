@@ -229,6 +229,45 @@ paths:
               example:
                 error: request timed out, please try again later
 
+  /api/v1/student/portfolio/history:
+    get:
+      summary: История полной оценки портфеля по сохранённым наблюдениям
+      description: Оценки сохраняются при запросах портфеля, не чаще одной в минуту. Интервалы без наблюдений не восстанавливаются. Возвращается около 700 точек, последняя в каждом временном интервале.
+      parameters:
+        - in: query
+          name: period
+          required: true
+          schema:
+            type: string
+            enum: [day, week, month, halfYear, year, fiveYears]
+      responses:
+        '200':
+          description: Наблюдения текущего ученика в хронологическом порядке
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [time, value]
+                      properties:
+                        time:
+                          type: string
+                          format: date-time
+                        value:
+                          type: string
+                          description: Общая стоимость в рублях
+        '400':
+          description: Неверный период
+        '401':
+          description: Требуется активная сессия ученика
+        '500':
+          description: Ошибка хранилища
+
   /api/v1/health:
     get:
       operationId: getHealth

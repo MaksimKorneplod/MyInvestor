@@ -1,3 +1,4 @@
+import TradeHistory from './student/TradeHistory'
 import { Icon } from './icons'
 import { levelOf } from './mock'
 import { money } from './format'
@@ -21,7 +22,7 @@ export function Home() {
   </>
 }
 
-export function Portfolio() {
+export function Portfolio({ session, onExpired }) {
   const { actions, student } = useStudio()
   const { portfolio, home } = student
   const positions = portfolio?.positions || []
@@ -43,9 +44,10 @@ export function Portfolio() {
             <td className={tone(p.profit_loss)}>{p.profit_loss > 0 && '+'}{money(p.profit_loss)}</td>
           </tr>)}</tbody>
         </table></div>
-        <p className="table-note">Результат по открытым позициям рассчитан относительно цены покупки. График счёта учитывает изменения баланса за текущий сеанс.</p>
+        <p className="table-note">Результат по открытым позициям рассчитан относительно цены покупки. График показывает общую стоимость портфеля, включая свободные средства, за выбранный период.</p>
       </> : <Empty icon="case" title="Открытых позиций пока нет">Здесь появятся купленные акции.</Empty>)}
     </section>
+    <TradeHistory token={session.accessToken} onExpired={onExpired}/>
   </>
 }
 

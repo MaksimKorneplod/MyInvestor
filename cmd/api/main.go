@@ -132,8 +132,18 @@ func main() {
 	mux.Handle("POST /api/v1/student/trades/buy", handler.WithTradeDeadline(tradeTimeout, handler.StudentAuth(studentStore, handler.Trade(trading.Buy))))
 	mux.Handle("POST /api/v1/student/trades/sell", handler.WithTradeDeadline(tradeTimeout, handler.StudentAuth(studentStore, handler.Trade(trading.Sell))))
 
+	mux.Handle("GET /api/v1/student/portfolio/history", handler.StudentAuth(studentStore, handler.PortfolioHistory(tradeStore.PortfolioHistory)))
 	portfolio := service.Portfolio{Store: tradeStore, Catalog: instrumentCatalog, Quotes: quotesService}
-	mux.Handle("GET /api/v1/student/portfolio", handler.StudentAuth(studentStore, handler.Portfolio(portfolio.Get)))
+	mux.Handle("GET /api/v1/student/portfolio", handler.StudentAuth(studentStore, handler.Portfolio(func(ctx context.Context, student string) (service.PortfolioView, error) {
+		observed := time.Now()
+		view, err := portfolio.Get(ctx, student)
+		if err == nil && view.TotalValue != nil {
+			if saveErr := tradeStore.SaveSnapshot(ctx, student, *view.TotalValue, observed); saveErr != nil {
+				slog.Error("failed to save portfolio snapshot", "error", saveErr)
+			}
+		}
+		return view, err
+	})))
 	rating := service.Rating{Store: studentStore, Catalog: instrumentCatalog, Quotes: quotesService}
 	mux.Handle("GET /api/v1/rating", handler.StudentAuth(studentStore, handler.Rating(rating.Page)))
 

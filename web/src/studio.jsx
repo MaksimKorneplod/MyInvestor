@@ -116,5 +116,5 @@ export function StudioProvider({ session, onExpired, children }) {
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     },
   }
-  return <StudioContext.Provider value={{ model: { ...model, account: { ...prefs, xp, news: model.news, notif: model.notif } }, actions, student, lessons: LESSONS }}>{children}</StudioContext.Provider>
+  return <StudioContext.Provider value={{ session, onExpired, model: { ...model, account: { ...prefs, xp, news: model.news, notif: model.notif } }, actions, student, lessons: LESSONS }}>{children}</StudioContext.Provider>
 }
