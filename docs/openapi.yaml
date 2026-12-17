@@ -902,6 +902,44 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /api/v1/student/trades:
+    get:
+      operationId: listStudentTrades
+      summary: List the authenticated student's virtual trades
+      description: Newest trades first, ordered by trade ID descending when execution times match.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          description: Page size, capped at 100.
+          schema: {type: integer, minimum: 1, default: 50}
+        - name: offset
+          in: query
+          schema: {type: integer, minimum: 0, default: 0}
+      responses:
+        '200':
+          description: Page of trades. If hasMore is true, add limit to offset for the next page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, limit, offset, hasMore]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SchoolStudentTrade'
+                  limit: {type: integer}
+                  offset: {type: integer}
+                  hasMore: {type: boolean}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
   /api/v1/student/trades/buy:
     post:
       operationId: buyInstrument
