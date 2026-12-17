@@ -53,7 +53,7 @@ function Editor({ course, change, save, upload, busy, enabled, image }) {
       <label>Название курса<input required maxLength={160} value={course.title} onChange={event => change({ title: event.target.value })}/></label>
       <label>Описание<textarea maxLength={2000} value={course.description} onChange={event => change({ description: event.target.value })}/></label>
       {image(course.cover, course.title)}
-      <div className="right">
+      <div className="course-cover-actions">
         <Upload label="Обложка курса" enabled={enabled} onFile={file => upload(file, id => change({ cover: id }))}/>
         {course.cover && <button className="btn btn-ghost" type="button" onClick={() => change({ cover: '' })}>Убрать обложку</button>}
       </div>
@@ -69,10 +69,12 @@ function Editor({ course, change, save, upload, busy, enabled, image }) {
             onChange={event => changeBlock(index, lesson, blockIndex, { text: event.target.value })}/></label>}
           <button type="button" className="link" onClick={() => changeLesson(index, { blocks: lesson.blocks.filter((_, i) => i !== blockIndex) })}>Удалить блок</button>
         </div>)}
-        <div className="right">
-          <button type="button" className="btn btn-ghost" onClick={() => changeLesson(index, { blocks: [...lesson.blocks, { text: '', image: '', alt: '' }] })}>Добавить текст</button>
-          <Upload label="Добавить фото в урок" enabled={enabled}
-            onFile={file => upload(file, id => changeLesson(index, { blocks: [...lesson.blocks, { text: '', image: id, alt: '' }] }))}/>
+        <div className="lesson-controls">
+          <div className="lesson-content-actions">
+            <button type="button" className="btn btn-ghost" onClick={() => changeLesson(index, { blocks: [...lesson.blocks, { text: '', image: '', alt: '' }] })}>Добавить текст</button>
+            <Upload label="Добавить фото в урок" enabled={enabled}
+              onFile={file => upload(file, id => changeLesson(index, { blocks: [...lesson.blocks, { text: '', image: id, alt: '' }] }))}/>
+          </div>
           <button type="button" className="link" onClick={() => change({ lessons: course.lessons.filter((_, i) => i !== index) })}>Удалить урок</button>
         </div>
       </section>)}
@@ -104,7 +106,9 @@ export default function SchoolCourses({ session, onExpired }) {
     }).catch(err => {
       if (!active) return
       if (err.status === 401) onExpired()
-      else setError('Не удалось загрузить список курсов.')
+      else setError(err.status
+        ? `Не удалось загрузить курсы (HTTP ${err.status}): ${err.message}`
+        : `${err.message}. Проверьте, что API запущен и доступен.`)
     })
     return () => { active = false }
   }, [root, token, offset, revision, onExpired])
@@ -160,7 +164,7 @@ export default function SchoolCourses({ session, onExpired }) {
 
   return <section className="school-courses">
     <Heading title={school ? 'Курсы' : 'Курсы школы'}/>
-    {school && <form className="right" onSubmit={event => {
+    {school && <form className="course-create" onSubmit={event => {
       event.preventDefault()
       run(async () => {
         setCourse(await api(root, { method: 'POST', token, body: { title } }))
