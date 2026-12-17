@@ -1248,6 +1248,194 @@ paths:
         '504':
           $ref: '#/components/responses/QuoteGatewayTimeout'
 
+  "/api/v1/schools/courses":
+    "get":
+      "summary": "List courses for the authenticated school"
+      "security": [{"bearerAuth":[]}]
+      "parameters": [{"name":"offset","in":"query","schema":{"type":"integer","minimum":0,"default":0}}]
+      "responses":
+        "200":
+          "description": "Course summaries and pagination"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/SchoolCourseList"
+        "401":
+          "description": "Session expired or invalid"
+    "post":
+      "summary": "Create a course draft"
+      "security": [{"bearerAuth":[]}]
+      "parameters": []
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/SchoolCourse"
+      "responses":
+        "201":
+          "description": "Draft"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/SchoolCourse"
+        "400":
+          "description": "Invalid course"
+        "401":
+          "description": "Session expired or invalid"
+  "/api/v1/schools/courses/{course}":
+    "get":
+      "summary": "Read an accessible course"
+      "security": [{"bearerAuth":[]}]
+      "parameters": [{"name":"course","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      "responses":
+        "200":
+          "description": "Complete course"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/SchoolCourse"
+        "401":
+          "description": "Session expired or invalid"
+        "404":
+          "description": "Course not accessible"
+    "put":
+      "summary": "Save or publish a course using its current version"
+      "security": [{"bearerAuth":[]}]
+      "parameters": [{"name":"course","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/SchoolCourse"
+      "responses":
+        "200":
+          "description": "Saved course"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/SchoolCourse"
+        "400":
+          "description": "Invalid course"
+        "401":
+          "description": "Session expired or invalid"
+        "404":
+          "description": "Course not accessible"
+        "409":
+          "description": "Stale version or unrecognized image"
+  "/api/v1/schools/courses/{course}/images/{image}":
+    "get":
+      "summary": "Read an accessible course image"
+      "security": [{"bearerAuth":[]}]
+      "parameters": [{"name":"course","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"image","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      "responses":
+        "200":
+          "description": "Image"
+          "content":
+            "image/png":
+              "schema":
+                "type": "string"
+                "format": "binary"
+            "image/jpeg":
+              "schema":
+                "type": "string"
+                "format": "binary"
+        "401":
+          "description": "Session expired or invalid"
+        "404":
+          "description": "Image not accessible"
+        "503":
+          "description": "Storage unavailable"
+  "/api/v1/schools/courses/{course}/images":
+    "post":
+      "summary": "Upload a PNG or JPEG up to 5 MiB and 20 megapixels"
+      "security": [{"bearerAuth":[]}]
+      "parameters": [{"name":"course","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      "requestBody":
+        "required": true
+        "content":
+          "image/png":
+            "schema":
+              "type": "string"
+              "format": "binary"
+          "image/jpeg":
+            "schema":
+              "type": "string"
+              "format": "binary"
+      "responses":
+        "201":
+          "description": "Image identifier"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "properties":
+                  "id":
+                    "type": "string"
+                    "format": "uuid"
+        "400":
+          "description": "Invalid image"
+        "401":
+          "description": "Session expired or invalid"
+        "413":
+          "description": "Image exceeds configured limit"
+        "503":
+          "description": "Storage unavailable"
+  "/api/v1/student/courses":
+    "get":
+      "summary": "List courses for the authenticated student"
+      "security": [{"bearerAuth":[]}]
+      "parameters": [{"name":"offset","in":"query","schema":{"type":"integer","minimum":0,"default":0}}]
+      "responses":
+        "200":
+          "description": "Course summaries and pagination"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/SchoolCourseList"
+        "401":
+          "description": "Session expired or invalid"
+  "/api/v1/student/courses/{course}":
+    "get":
+      "summary": "Read an accessible course"
+      "security": [{"bearerAuth":[]}]
+      "parameters": [{"name":"course","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      "responses":
+        "200":
+          "description": "Complete course"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/SchoolCourse"
+        "401":
+          "description": "Session expired or invalid"
+        "404":
+          "description": "Course not accessible"
+  "/api/v1/student/courses/{course}/images/{image}":
+    "get":
+      "summary": "Read an accessible course image"
+      "security": [{"bearerAuth":[]}]
+      "parameters": [{"name":"course","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"image","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      "responses":
+        "200":
+          "description": "Image"
+          "content":
+            "image/png":
+              "schema":
+                "type": "string"
+                "format": "binary"
+            "image/jpeg":
+              "schema":
+                "type": "string"
+                "format": "binary"
+        "401":
+          "description": "Session expired or invalid"
+        "404":
+          "description": "Image not accessible"
+        "503":
+          "description": "Storage unavailable"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1310,6 +1498,56 @@ components:
         example: SBER
 
   schemas:
+    "SchoolCourse":
+      "type": "object"
+      "required": ["title"]
+      "properties":
+        "id":
+          "type": "string"
+          "format": "uuid"
+        "title":
+          "type": "string"
+        "description":
+          "type": "string"
+        "cover":
+          "type": "string"
+          "description": "Image identifier or empty string."
+        "published":
+          "type": "boolean"
+        "version":
+          "type": "integer"
+          "format": "int64"
+          "description": "Required for updates."
+        "lessons":
+          "type": "array"
+          "items":
+            "type": "object"
+            "properties":
+              "title":
+                "type": "string"
+              "blocks":
+                "type": "array"
+                "items":
+                  "type": "object"
+                  "properties":
+                    "text":
+                      "type": "string"
+                    "image":
+                      "type": "string"
+                    "alt":
+                      "type": "string"
+    "SchoolCourseList":
+      "type": "object"
+      "properties":
+        "items":
+          "type": "array"
+          "description": "Summaries with empty lesson arrays."
+          "items":
+            "$ref": "#/components/schemas/SchoolCourse"
+        "more":
+          "type": "boolean"
+        "imageUploads":
+          "type": "boolean"
     Instrument:
       type: object
       required: [id, ticker, name]

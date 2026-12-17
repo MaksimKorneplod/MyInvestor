@@ -8,7 +8,7 @@ import { Brand, Emblem, Chevron } from './Symbols'
 import { Dialog } from './UI'
 
 const studentNav = [['home','Обзор','home'],['portfolio','Портфель','case'],['market','Рынок','trend'],['learn','Обучение','book'],['news','Новости','news'],['rating','Рейтинг','trophy']]
-const schoolNav = [['students','Ученики','users'],['settings','Настройки','gear']]
+const schoolNav = [['students','Ученики','users'],['courses','Курсы','book'],['settings','Настройки','gear']]
 
 function Commands({ pages, navigate, close, school }) {
   const { actions, lessons, model, student } = useStudio()

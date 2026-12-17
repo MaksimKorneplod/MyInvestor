@@ -2,7 +2,11 @@ package main
 
 import (
 	"context"
+
 	"errors"
+	"github.com/aws/aws-sdk-go-v2/aws"
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"log/slog"
 	"net/http"
 	"os"
@@ -82,6 +86,24 @@ func main() {
 	mux.Handle("POST /api/v1/schools/students", handler.SchoolAuth(schoolStore,
 		handler.StudentRegistration(service.StudentRegistration{Store: repository.StudentStore{Pool: dbPool}})))
 	studentStore := repository.StudentStore{Pool: dbPool}
+	courses := handler.Courses{Store: repository.CourseStore{Pool: dbPool}}
+	if bucket := os.Getenv("COURSE_S3_BUCKET"); bucket != "" {
+		cloud, err := awsconfig.LoadDefaultConfig(ctx)
+		if err != nil || cloud.Region == "" {
+			slog.Error("Course image storage requires valid AWS configuration and a region")
+			os.Exit(1)
+		}
+		client := s3.NewFromConfig(cloud, func(options *s3.Options) {
+			if endpoint := os.Getenv("COURSE_S3_ENDPOINT"); endpoint != "" {
+				options.BaseEndpoint = aws.String(endpoint)
+				options.UsePathStyle = true
+			}
+		})
+		courses.Images = repository.CourseImages{Client: client, Bucket: bucket}
+	}
+	courses.Register(mux, func(next http.Handler) http.Handler { return handler.SchoolAuth(schoolStore, next) },
+		func(next http.Handler) http.Handler { return handler.StudentAuth(studentStore, next) })
+
 	studentLogin := service.StudentLogin{Store: studentStore}
 	mux.Handle("POST /api/v1/student/daily-reward", handler.StudentAuth(studentStore, handler.DailyReward(repository.DailyRewardStore{Pool: dbPool})))
 	mux.HandleFunc("POST /api/v1/logout", handler.Logout(studentStore.RevokeSession))

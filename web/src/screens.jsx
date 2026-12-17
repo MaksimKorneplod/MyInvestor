@@ -5,6 +5,7 @@ import { lessonAvailable, useStudio } from './studio'
 import { Account } from './portfolio/Account'
 import { MarketStrip } from './student/Market'
 import { Article, Headlines } from './student/Journal'
+import SchoolCourses from './student/SchoolCourses'
 import { Learning, Lesson } from './student/Learning'
 import { Dialog, Empty, Heading, Identity, tone } from './design/UI'
 
@@ -48,7 +49,9 @@ export function Portfolio() {
   </>
 }
 
-export function Learn() { return <Learning full/> }
+export function Learn(props) {
+  return <><SchoolCourses {...props}/><Learning full/></>
+}
 
 export function Settings({ session }) {
   const { model, actions } = useStudio()
